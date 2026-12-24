@@ -3,46 +3,57 @@ import { useState, useEffect } from "react";
 import axios from "axios";
 import DatePicker from "./DatePicker";
 import { useLanguage } from "./i18n.jsx";
+import { getLocale } from "./i18nHelpers";
 
 // Kategorie wydarzeń
 const EVENT_CATEGORIES = [
-  { value: "birthday", emoji: "🎂", label: "Urodziny" },
-  { value: "anniversary", emoji: "💍", label: "Rocznica" },
-  { value: "holiday", emoji: "🎉", label: "Święto" },
-  { value: "reminder", emoji: "🔔", label: "Przypomnienie" },
+  { value: "birthday", emoji: "🎂", labelKey: "eventBirthday", fallback: "Urodziny" },
+  { value: "anniversary", emoji: "💍", labelKey: "eventAnniversary", fallback: "Rocznica" },
+  { value: "holiday", emoji: "🎉", labelKey: "holidayLabel", fallback: "Święto" },
+  { value: "reminder", emoji: "🔔", labelKey: "eventReminder", fallback: "Przypomnienie" },
 ];
+
+const EVENT_CAT_LABELS = {
+  birthday: { pl: "Urodziny", en: "Birthday", es: "Cumpleaños" },
+  anniversary: { pl: "Rocznica", en: "Anniversary", es: "Aniversario" },
+  holiday: { pl: "Święto", en: "Holiday", es: "Festivo" },
+  reminder: { pl: "Przypomnienie", en: "Reminder", es: "Recordatorio" },
+};
 
 function getEventCategoryEmoji(cat) {
   return EVENT_CATEGORIES.find((c) => c.value === cat)?.emoji || "📅";
 }
 
-function getEventCategoryLabel(cat) {
-  return EVENT_CATEGORIES.find((c) => c.value === cat)?.label || "Inne";
+function getEventCategoryLabel(cat, language = "pl") {
+  return EVENT_CAT_LABELS[cat]?.[language] || EVENT_CAT_LABELS[cat]?.pl || cat;
 }
 
-// Etykiety dla typów interwałów
-const INTERVAL_TYPE_LABELS = {
-  daily: "Codziennie",
-  weekly: "Co tydzień",
-  monthly: "Co miesiąc",
-  yearly: "Co rok",
+const INTERVAL_SINGLE = {
+  daily: { pl: "Codziennie", en: "Daily", es: "Diario" },
+  weekly: { pl: "Co tydzień", en: "Weekly", es: "Semanal" },
+  monthly: { pl: "Co miesiąc", en: "Monthly", es: "Mensual" },
+  yearly: { pl: "Co rok", en: "Yearly", es: "Anual" },
 };
 
-// Formatuje etykietę interwału (np. "Co 2 tygodnie")
-function getIntervalLabel(event) {
-  const typeLabel = INTERVAL_TYPE_LABELS[event.interval_type] || event.interval_type;
+const INTERVAL_UNIT = {
+  daily: { pl: "dni", en: "days", es: "días" },
+  weekly: { pl: "tygodnie", en: "weeks", es: "semanas" },
+  monthly: { pl: "miesiące", en: "months", es: "meses" },
+  yearly: { pl: "lata", en: "years", es: "años" },
+};
+
+const EVERY_PREFIX = { pl: "Co", en: "Every", es: "Cada" };
+
+function getIntervalLabel(event, language = "pl") {
   const value = event.interval_value || 1;
-  if (value === 1) return typeLabel;
-  const unit = event.interval_type === "daily" ? "dni"
-    : event.interval_type === "weekly" ? "tygodnie"
-    : event.interval_type === "monthly" ? "miesiące" : "lata";
-  return `Co ${value} ${unit}`;
+  if (value === 1) return INTERVAL_SINGLE[event.interval_type]?.[language] || event.interval_type;
+  const unit = INTERVAL_UNIT[event.interval_type]?.[language] || "";
+  return `${EVERY_PREFIX[language] || "Co"} ${value} ${unit}`;
 }
 
-// Formatuje datę do wyświetlenia (polski format)
-function formatDisplayDate(dateStr) {
+function formatDisplayDate(dateStr, language = "pl") {
   if (!dateStr) return "";
-  return new Date(`${dateStr}T12:00:00`).toLocaleDateString("pl-PL", {
+  return new Date(`${dateStr}T12:00:00`).toLocaleDateString(getLocale(language), {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -50,7 +61,7 @@ function formatDisplayDate(dateStr) {
 }
 
 export default function RecurringPanel({ api, headers, onToast, onRefresh }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const [recurringEvents, setRecurringEvents] = useState([]);
   const [showAdd, setShowAdd] = useState(false);
@@ -200,7 +211,7 @@ export default function RecurringPanel({ api, headers, onToast, onRefresh }) {
   return (
     <div className="module-panel recurring-panel">
       <div className="day-tasks-panel">
-        <div className="tasks-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+        <div className="tasks-header">
           <h3>🔄 {t("recurringEventsTitle")}</h3>
           <button type="button" className="danger-btn danger-btn--inline" onClick={deleteAllRecurringEvents}>
             🗑️ {t("deleteAll")}
@@ -212,38 +223,38 @@ export default function RecurringPanel({ api, headers, onToast, onRefresh }) {
       {/* Formularz dodawania */}
       {!showAdd ? (
         <button type="button" className="add-task-btn" onClick={() => setShowAdd(true)}>
-          + Dodaj wydarzenie cykliczne
+          {t("recurringAddBtn")}
         </button>
       ) : (
         <div className="add-task">
-          <h3>+ Nowe wydarzenie cykliczne</h3>
-          <input placeholder="Nazwa" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <h3>{t("recurringAddTitle")}</h3>
+          <input placeholder={t("recurringNamePlaceholder")} value={title} onChange={(e) => setTitle(e.target.value)} />
           <select value={category} onChange={(e) => setCategory(e.target.value)}>
             {EVENT_CATEGORIES.map((c) => (
-              <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>
+              <option key={c.value} value={c.value}>{c.emoji} {getEventCategoryLabel(c.value, language)}</option>
             ))}
           </select>
           <div className="add-task-meta">
             <select value={intervalType} onChange={(e) => setIntervalType(e.target.value)}>
-              <option value="daily">Codziennie</option>
-              <option value="weekly">Co tydzień</option>
-              <option value="monthly">Co miesiąc</option>
-              <option value="yearly">Co rok</option>
+              <option value="daily">{INTERVAL_SINGLE.daily[language]}</option>
+              <option value="weekly">{INTERVAL_SINGLE.weekly[language]}</option>
+              <option value="monthly">{INTERVAL_SINGLE.monthly[language]}</option>
+              <option value="yearly">{INTERVAL_SINGLE.yearly[language]}</option>
             </select>
             <input
               type="number"
               min="1"
               max="365"
-              placeholder="Co ile (np. 2)"
+              placeholder={t("recurringIntervalLabel")}
               value={intervalValue}
               onChange={(e) => setIntervalValue(parseInt(e.target.value, 10) || 1)}
             />
           </div>
-          <DatePicker value={startDate} onChange={setStartDate} label="Data startowa" />
-          <DatePicker value={endDate} onChange={setEndDate} label="Data zakończenia (opcjonalnie)" />
+          <DatePicker value={startDate} onChange={setStartDate} label={t("recurringStartDate")} />
+          <DatePicker value={endDate} onChange={setEndDate} label={t("recurringEndDate")} />
           <div className="row">
-            <button type="button" className="add-task-btn" onClick={addRecurringEvent}>Dodaj wydarzenie</button>
-            <button type="button" className="cancel-btn" onClick={() => { setShowAdd(false); resetForm(); }}>Anuluj</button>
+            <button type="button" className="add-task-btn" onClick={addRecurringEvent}>{t("recurringAddBtn")}</button>
+            <button type="button" className="cancel-btn" onClick={() => { setShowAdd(false); resetForm(); }}>{t("cancel")}</button>
           </div>
         </div>
       )}
@@ -251,55 +262,53 @@ export default function RecurringPanel({ api, headers, onToast, onRefresh }) {
       {/* Lista wydarzeń */}
       <div className="day-tasks-panel">
         {sortedEvents.length === 0 && (
-          <p className="empty">Brak wydarzeń cyklicznych. Dodaj pierwsze!</p>
+          <p className="empty">{t("recurringEmpty")}</p>
         )}
         {sortedEvents.map((event) => {
           const editing = editingId === event.id;
           return (
             <div key={event.id} className="task-card medium event">
               {editing ? (
-                // Tryb edycji
                 <div className="edit-mode">
-                  <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Nazwa" />
+                  <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder={t("nameRequired")} />
                   <select value={editCategory} onChange={(e) => setEditCategory(e.target.value)}>
                     {EVENT_CATEGORIES.map((c) => (
-                      <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>
+                      <option key={c.value} value={c.value}>{c.emoji} {getEventCategoryLabel(c.value, language)}</option>
                     ))}
                   </select>
                   <select value={editIntervalType} onChange={(e) => setEditIntervalType(e.target.value)}>
-                    <option value="daily">Codziennie</option>
-                    <option value="weekly">Co tydzień</option>
-                    <option value="monthly">Co miesiąc</option>
-                    <option value="yearly">Co rok</option>
+                    <option value="daily">{INTERVAL_SINGLE.daily[language]}</option>
+                    <option value="weekly">{INTERVAL_SINGLE.weekly[language]}</option>
+                    <option value="monthly">{INTERVAL_SINGLE.monthly[language]}</option>
+                    <option value="yearly">{INTERVAL_SINGLE.yearly[language]}</option>
                   </select>
                   <input
                     type="number"
                     min="1"
                     max="365"
-                    placeholder="Co ile"
+                    placeholder={t("recurringIntervalLabel")}
                     value={editIntervalValue}
                     onChange={(e) => setEditIntervalValue(parseInt(e.target.value, 10) || 1)}
                   />
-                  <DatePicker value={editStartDate} onChange={setEditStartDate} label="Data startowa" />
-                  <DatePicker value={editEndDate} onChange={setEditEndDate} label="Data zakończenia" />
+                  <DatePicker value={editStartDate} onChange={setEditStartDate} label={t("recurringStartDate")} />
+                  <DatePicker value={editEndDate} onChange={setEditEndDate} label={t("recurringEndDate")} />
                   <button type="button" className="save-mini" onClick={saveEdit}>✓</button>
                   <button type="button" className="cancel-mini" onClick={() => setEditingId(null)}>✗</button>
                 </div>
               ) : (
-                // Widok normalny
                 <>
                   <div className="task-info">
                     <h4>{getEventCategoryEmoji(event.category)} {event.title}</h4>
                     <div className="task-meta">
-                      <span className="badge category">{getEventCategoryLabel(event.category)}</span>
-                      <span className="badge recurring">{getIntervalLabel(event)}</span>
-                      {event.start_date && <span className="badge timing-ontime">Od {formatDisplayDate(event.start_date)}</span>}
-                      {event.end_date && <span className="badge timing-late">Do {formatDisplayDate(event.end_date)}</span>}
+                      <span className="badge category">{getEventCategoryLabel(event.category, language)}</span>
+                      <span className="badge recurring">{getIntervalLabel(event, language)}</span>
+                      {event.start_date && <span className="badge timing-ontime">{t("scheduleStart")} {formatDisplayDate(event.start_date, language)}</span>}
+                      {event.end_date && <span className="badge timing-late">{t("scheduleEnd")} {formatDisplayDate(event.end_date, language)}</span>}
                     </div>
                   </div>
                   <div className="task-actions">
-                    <button type="button" className="icon-btn" onClick={() => startEdit(event)} title="Edytuj">✏️</button>
-                    <button type="button" className="icon-btn delete" onClick={() => deleteRecurringEvent(event.id)} title="Usuń">🗑️</button>
+                    <button type="button" className="icon-btn" onClick={() => startEdit(event)} title={t("edit")}>✏️</button>
+                    <button type="button" className="icon-btn delete" onClick={() => deleteRecurringEvent(event.id)} title={t("delete")}>🗑️</button>
                   </div>
                 </>
               )}

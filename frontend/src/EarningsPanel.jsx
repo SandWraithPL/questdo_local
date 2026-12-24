@@ -8,6 +8,7 @@ import FreeDayManager from "./FreeDayManager";
 import { applyUserFromResponse } from "./helpers";
 import { toVirtualRecurringTasks } from "./recurringHelpers";
 import { useLanguage } from "./i18n.jsx";
+import { getLocale, translateHolidayName } from "./i18nHelpers";
 
 // Kategorie eventów
 const EVENT_CATEGORIES = [
@@ -83,7 +84,8 @@ export default function EarningsPanel({
   setFreeDays,
   recurringEvents = [],
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = getLocale(language);
 
   // Stany formularza
   const [showAdd, setShowAdd] = useState(false);
@@ -446,19 +448,19 @@ export default function EarningsPanel({
       {/* Podsumowanie finansowe */}
       <div className="earnings-summary">
         <div className="earnings-stat">
-          <span className="earnings-stat-label">Dzień</span>
+          <span className="earnings-stat-label">{t("earningsSummaryList")}</span>
           <strong>{formatMoney(dayTotal)}</strong>
         </div>
         <div className="earnings-stat">
-          <span className="earnings-stat-label">Miesiąc</span>
+          <span className="earnings-stat-label">{t("earningsSummaryMonth")}</span>
           <strong>{formatMoney(monthTotal)}</strong>
         </div>
         <div className="earnings-stat">
-          <span className="earnings-stat-label">Rok</span>
+          <span className="earnings-stat-label">{t("earningsSummaryYear")}</span>
           <strong>{formatMoney(yearTotal)}</strong>
         </div>
         <div className="earnings-stat muted">
-          <span className="earnings-stat-label">Łącznie</span>
+          <span className="earnings-stat-label">{t("earningsSummaryAll")}</span>
           <strong>{formatMoney(summary?.all_time?.net || 0)}</strong>
         </div>
       </div>
@@ -474,9 +476,9 @@ export default function EarningsPanel({
         renderItemMeta={(item) => (
           <div className="task-meta">
             <span className="badge category">{item.hours}h × {formatRate(item.hourly_rate)}</span>
-            {item.tax_enabled && <span className="badge timing-late">Podatek {item.tax_percent}%</span>}
+            {item.tax_enabled && <span className="badge timing-late">{t("earningsTax")} {item.tax_percent}%</span>}
             {item.is_recurring && <span className="badge category">🔁 {getWeekdaysLong()[item.day_of_week]}</span>}
-            {item.end_date && <span className="badge timing-late">Do {item.end_date}</span>}
+            {item.end_date && <span className="badge timing-late">{t("scheduleEnd")} {item.end_date}</span>}
           </div>
         )}
         onItemDelete={deleteEntry}
@@ -504,13 +506,13 @@ export default function EarningsPanel({
       <div className="day-tasks-panel">
         <div className="tasks-header">
           <h3>
-            Praca - {new Date(`${selectedStr}T12:00:00`).toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" })}
+            {t("earningsTitle")} — {new Date(`${selectedStr}T12:00:00`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}
             {(() => {
               const freeDay = freeDays.find(fd => fd.date === selectedStr);
-              const holidayName = freeDay?.notes || null;
+              const holidayName = translateHolidayName(freeDay?.notes, language);
               return holidayName && (
-                <span style={{ fontWeight: 'normal', color: '#aaa' }}>
-                  {' '}- <strong style={{ color: '#ff8906' }}>{holidayName}</strong>
+                <span className="tasks-holiday-note">
+                  {' '}· <strong>{holidayName}</strong>
                 </span>
               );
             })()}
@@ -518,16 +520,16 @@ export default function EarningsPanel({
           <span className="earnings-day-total">{formatMoney(dayTotal)}</span>
         </div>
 
-        {dayEntries.length === 0 && <p className="empty">Brak wpisów pracy na ten dzień.</p>}
+        {dayEntries.length === 0 && <p className="empty">{t("earningsEmptyDay")}</p>}
 
         {/* Modal kopiowania */}
         {copyModal && (
           <div className="add-task">
-            <h3>📋 Kopiuj pracę</h3>
-            <DatePicker value={copyModal.targetDate} onChange={(date) => setCopyModal({ ...copyModal, targetDate: date })} label="Data docelowa" />
+            <h3>📋 {t("copy")}</h3>
+            <DatePicker value={copyModal.targetDate} onChange={(date) => setCopyModal({ ...copyModal, targetDate: date })} label={t("targetDate")} />
             <div className="row">
-              <button type="button" className="add-task-btn" onClick={() => copyWork(copyModal.entryId, copyModal.targetDate)}>Kopiuj</button>
-              <button type="button" className="cancel-btn" onClick={() => setCopyModal(null)}>Anuluj</button>
+              <button type="button" className="add-task-btn" onClick={() => copyWork(copyModal.entryId, copyModal.targetDate)}>{t("copy")}</button>
+              <button type="button" className="cancel-btn" onClick={() => setCopyModal(null)}>{t("cancel")}</button>
             </div>
           </div>
         )}
@@ -596,18 +598,18 @@ export default function EarningsPanel({
                     {entry.notes && <p className={entry.completed ? "done-desc" : ""}>{entry.notes}</p>}
                     <div className="task-meta">
                       <span className="badge category">{entry.hours}h × {formatRate(entry.hourly_rate)}</span>
-                      <span className="badge exp">Brutto {formatMoney(entry.gross)}</span>
-                      {entry.tax_enabled && <span className="badge timing-late">Podatek {entry.tax_percent}% (−{formatMoney(entry.tax)})</span>}
-                      <span className="badge category">Netto {formatMoney(entry.net)}</span>
+                      <span className="badge exp">{t("earningsGross")} {formatMoney(entry.gross)}</span>
+                      {entry.tax_enabled && <span className="badge timing-late">{t("earningsTax")} {entry.tax_percent}% (−{formatMoney(entry.tax)})</span>}
+                      <span className="badge category">{t("earningsNet")} {formatMoney(entry.net)}</span>
                       {entry.is_recurring && <span className="badge category">🔁 {getWeekdaysLong()[entry.day_of_week]}</span>}
-                      {entry.end_date && <span className="badge timing-late">Do {entry.end_date}</span>}
+                      {entry.end_date && <span className="badge timing-late">{t("scheduleEnd")} {entry.end_date}</span>}
                     </div>
                   </div>
                   <div className="task-actions">
                     {!entry.completed && (
-                      <button type="button" className="icon-btn" onClick={() => startEdit(entry)} title="Edytuj">✏️</button>
+                      <button type="button" className="icon-btn" onClick={() => startEdit(entry)} title={t("edit")}>✏️</button>
                     )}
-                    <button type="button" className="icon-btn" onClick={() => setCopyModal({ entryId: entry.id, targetDate: getWarsawDateStr() })} title="Kopiuj">📋</button>
+                    <button type="button" className="icon-btn" onClick={() => setCopyModal({ entryId: entry.id, targetDate: getWarsawDateStr() })} title={t("copy")}>📋</button>
                     <button type="button" className="icon-btn delete" onClick={() => deleteEntry(entry)}>🗑️</button>
                   </div>
                 </>
@@ -625,16 +627,15 @@ export default function EarningsPanel({
             if (defaultHourlyRate && !hourlyRate) {
               setHourlyRate(defaultHourlyRate);
             }
-          }}>+ Dodaj pracę na ten dzień</button>
-          <button type="button" className="danger-btn danger-btn--inline" onClick={deleteUnfinishedEntries}>🗑️ Usuń nieukończoną pracę</button>
+          }}>{t("earningsAddTitle")}</button>
+          <button type="button" className="danger-btn danger-btn--inline" onClick={deleteUnfinishedEntries}>🗑️ {t("deleteUnfinished")}</button>
         </div>
       ) : (
-        // Formularz dodawania
         <div className="add-task">
-          <h3>+ Nowy wpis pracy ({selectedStr})</h3>
+          <h3>{t("earningsAddTitle")} ({selectedStr})</h3>
           <div className="add-task-meta">
-            <TimePicker value={startTime} onChange={setStartTime} label="Od:" />
-            <TimePicker value={endTime} onChange={setEndTime} label="Do:" />
+            <TimePicker value={startTime} onChange={setStartTime} label={`${t("scheduleStart")}:`} />
+            <TimePicker value={endTime} onChange={setEndTime} label={`${t("scheduleEnd")}:`} />
           </div>
 
           <input
@@ -642,7 +643,7 @@ export default function EarningsPanel({
             min="0"
             max="1440"
             step="15"
-            placeholder="Niepłatna przerwa (minuty)"
+            placeholder="0 min"
             value={unpaidBreakMinutes}
             onChange={(e) => setUnpaidBreakMinutes(e.target.value)}
           />
@@ -650,7 +651,7 @@ export default function EarningsPanel({
           <div className="rate-input-group">
             <input
               type="text"
-              placeholder="Stawka za godzinę (zł) *"
+              placeholder={t("earningsHourlyRate")}
               value={hourlyRate}
               onChange={(e) => setHourlyRate(e.target.value)}
             />
@@ -659,26 +660,27 @@ export default function EarningsPanel({
               className="save-default-btn"
               onClick={saveAsDefaultRate}
               disabled={isSavingDefault}
-              title="Zapisz jako domyślną stawkę"
+              title={t("earningsSaveDefault")}
             >
-              {isSavingDefault ? "⏳" : "⭐ Domyślna"}
+              {isSavingDefault ? "⏳" : `⭐ ${t("earningsSaveDefault")}`}
             </button>
           </div>
 
-          <input placeholder="Notatka / miejsce pracy (opcjonalnie)" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <input placeholder={t("earningsNotePlaceholder")} value={notes} onChange={(e) => setNotes(e.target.value)} />
 
-          <label className="important-toggle">
-            <input type="checkbox" checked={taxEnabled} onChange={(e) => setTaxEnabled(e.target.checked)} />
-            <span>Odlicz podatek</span>
-          </label>
+          <div className="task-options-row">
+            <label className="important-toggle">
+              <input type="checkbox" checked={taxEnabled} onChange={(e) => setTaxEnabled(e.target.checked)} />
+              <span>{t("earningsTax")}</span>
+            </label>
+            <label className="important-toggle">
+              <input type="checkbox" checked={isRecurring} onChange={(e) => setIsRecurring(e.target.checked)} />
+              <span>{t("tabRecurring")} ({t("everyWeek")})</span>
+            </label>
+          </div>
           {taxEnabled && (
-            <input type="number" min="0" max="100" step="0.1" placeholder="Procent podatku" value={taxPercent} onChange={(e) => setTaxPercent(e.target.value)} />
+            <input type="number" min="0" max="100" step="0.1" placeholder={`${t("earningsTax")} (%)`} value={taxPercent} onChange={(e) => setTaxPercent(e.target.value)} />
           )}
-
-          <label className="important-toggle">
-            <input type="checkbox" checked={isRecurring} onChange={(e) => setIsRecurring(e.target.checked)} />
-            <span>Cykliczne (co tydzień)</span>
-          </label>
           {isRecurring ? (
             <>
               <select value={dayOfWeek} onChange={(e) => setDayOfWeek(Number(e.target.value))}>
@@ -686,16 +688,16 @@ export default function EarningsPanel({
                   <option key={day} value={idx}>{day}</option>
                 ))}
               </select>
-              <DatePicker value={startDate} onChange={setStartDate} label="Data rozpoczęcia" />
-              <DatePicker value={endDate} onChange={setEndDate} label="Data zakończenia (opcjonalnie)" />
+              <DatePicker value={startDate} onChange={setStartDate} label={t("recurringStartDate")} />
+              <DatePicker value={endDate} onChange={setEndDate} label={t("recurringEndDate")} />
             </>
           ) : (
-            <DatePicker value={workDate} onChange={setWorkDate} label="Data" />
+            <DatePicker value={workDate} onChange={setWorkDate} label={t("dueDate")} />
           )}
 
           <div className="row">
-            <button type="button" className="add-task-btn" onClick={addEntry}>Zapisz wpis</button>
-            <button type="button" className="cancel-btn" onClick={() => setShowAdd(false)}>Anuluj</button>
+            <button type="button" className="add-task-btn" onClick={addEntry}>{t("save")}</button>
+            <button type="button" className="cancel-btn" onClick={() => setShowAdd(false)}>{t("cancel")}</button>
           </div>
         </div>
       )}

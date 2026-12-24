@@ -1,6 +1,8 @@
 // Komponent wyboru daty - wyświetla kalendarz z widokami dni/miesięcy/lat
 import { useState, useEffect, useRef } from "react";
 import { useLanguage, t as globalT } from "./i18n.jsx";
+import { getLocale } from "./i18nHelpers";
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from "./Icons";
 
 // Skróty dni tygodnia - funkcja dla i18n
 const getWeekdays = () => [globalT("mon"), globalT("tue"), globalT("wed"), globalT("thu"), globalT("fri"), globalT("sat"), globalT("sun")];
@@ -29,11 +31,11 @@ function toIso(d) {
   return `${y}-${m}-${day}`;
 }
 
-// Formatuje datę do wyświetlenia w polskim formacie (np. "pon. 15 stycznia 2025")
-function formatDisplay(value) {
-  if (!value) return "Wybierz datę";
+// Formatuje datę do wyświetlenia zgodnie z wybranym językiem
+function formatDisplay(value, locale, placeholder) {
+  if (!value) return placeholder;
   const d = parseValue(value);
-  return d.toLocaleDateString("pl-PL", {
+  return d.toLocaleDateString(locale, {
     weekday: "short",
     day: "numeric",
     month: "long",
@@ -42,8 +44,9 @@ function formatDisplay(value) {
 }
 
 // Główny komponent wyboru daty
-export default function DatePicker({ value, onChange, label = "Termin" }) {
-  const { t } = useLanguage();
+export default function DatePicker({ value, onChange, label }) {
+  const { t, language } = useLanguage();
+  const locale = getLocale(language);
 
   // Czy kalendarz jest otwarty
   const [open, setOpen] = useState(false);
@@ -148,13 +151,13 @@ export default function DatePicker({ value, onChange, label = "Termin" }) {
   return (
     <div className={`date-picker-wrap ${open ? "open" : ""}`} ref={wrapRef}>
       {/* Etykieta */}
-      {label && <span className="date-picker-label">{label}</span>}
+      {label !== undefined ? (label && <span className="date-picker-label">{label}</span>) : <span className="date-picker-label">{t("dueDate")}</span>}
       
       {/* Przycisk otwierający kalendarz */}
       <button type="button" className="date-picker-trigger" onClick={togglePicker}>
         <span className="date-picker-icon">📅</span>
-        <span>{formatDisplay(value)}</span>
-        <span className="date-picker-chevron">{open ? "▲" : "▼"}</span>
+        <span>{formatDisplay(value, locale, t("selectDate"))}</span>
+        <span className="date-picker-chevron">{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
       </button>
 
       {/* Wyskakujący kalendarz */}
@@ -179,9 +182,9 @@ export default function DatePicker({ value, onChange, label = "Termin" }) {
                   type="button"
                   className="dp-nav"
                   onClick={() => setCursor(new Date(year, month - 1, 1, 12, 0, 0))}
-                  aria-label="Poprzedni miesiąc"
+                  aria-label={t("prevRange")}
                 >
-                  ◀
+                  <ChevronLeft size={15} />
                 </button>
                 <div className="dp-title-group">
                   <button type="button" className="dp-title" onClick={() => setView("months")}>
@@ -195,24 +198,24 @@ export default function DatePicker({ value, onChange, label = "Termin" }) {
                   type="button"
                   className="dp-nav"
                   onClick={() => setCursor(new Date(year, month + 1, 1, 12, 0, 0))}
-                  aria-label="Następny miesiąc"
+                  aria-label={t("nextRange")}
                 >
-                  ▶
+                  <ChevronRight size={15} />
                 </button>
               </>
             )}
             {view === "months" && (
               <>
-                <button type="button" className="dp-nav" onClick={() => setView("days")}>←</button>
+                <button type="button" className="dp-nav" onClick={() => setView("days")} aria-label={t("prevRange")}><ChevronLeft size={15} /></button>
                 <button type="button" className="dp-title" onClick={() => setView("years")}>{year}</button>
                 <button type="button" className="dp-nav" onClick={() => setView("days")}>✓</button>
               </>
             )}
             {view === "years" && (
               <>
-                <button type="button" className="dp-nav" onClick={() => setCursor(new Date(year - 12, month, 1, 12, 0, 0))}>◀</button>
-                <span className="dp-title-static">Wybierz rok</span>
-                <button type="button" className="dp-nav" onClick={() => setCursor(new Date(year + 12, month, 1, 12, 0, 0))}>▶</button>
+                <button type="button" className="dp-nav" onClick={() => setCursor(new Date(year - 12, month, 1, 12, 0, 0))} aria-label={t("prevRange")}><ChevronLeft size={15} /></button>
+                <span className="dp-title-static">{t("selectYear")}</span>
+                <button type="button" className="dp-nav" onClick={() => setCursor(new Date(year + 12, month, 1, 12, 0, 0))} aria-label={t("nextRange")}><ChevronRight size={15} /></button>
               </>
             )}
           </div>

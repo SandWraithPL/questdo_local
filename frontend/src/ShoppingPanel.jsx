@@ -4,6 +4,7 @@ import axios from "axios";
 import { applyUserFromResponse, validateQuantity, isValidQtyInput } from "./helpers";
 import { useEditItem } from "./hooks/useEditItem";
 import { useLanguage } from "./i18n.jsx";
+import { getLocale } from "./i18nHelpers";
 
 // Formatuje kwotę na polski format (np. 10,50 zł)
 function formatMoney(value) {
@@ -17,7 +18,19 @@ function formatQuantity(value) {
   return value.replace(".", ",");
 }
 
-// Kategorie produktów
+// Kategorie produktów (z tłumaczeniami PL / EN / ES)
+const SHOPPING_CAT_LABELS = {
+  veggies: { pl: "Warzywa", en: "Vegetables", es: "Verduras" },
+  fruits: { pl: "Owoce", en: "Fruits", es: "Frutas" },
+  dairy: { pl: "Nabiał", en: "Dairy", es: "Lácteos" },
+  bread: { pl: "Pieczywo", en: "Bakery", es: "Panadería" },
+  meat: { pl: "Mięso", en: "Meat", es: "Carne" },
+  drinks: { pl: "Napoje", en: "Drinks", es: "Bebidas" },
+  chemicals: { pl: "Chemia", en: "Household", es: "Limpieza" },
+  sweets: { pl: "Słodycze", en: "Sweets", es: "Dulces" },
+  other: { pl: "Inne", en: "Other", es: "Otros" },
+};
+
 const SHOPPING_CATEGORIES = [
   { value: "veggies", emoji: "🥦", label: "Warzywa" },
   { value: "fruits", emoji: "🍎", label: "Owoce" },
@@ -29,6 +42,10 @@ const SHOPPING_CATEGORIES = [
   { value: "sweets", emoji: "🍫", label: "Słodycze" },
   { value: "other", emoji: "📦", label: "Inne" },
 ];
+
+export function getShoppingCategoryLabel(value, language = "pl") {
+  return SHOPPING_CAT_LABELS[value]?.[language] || SHOPPING_CAT_LABELS.other[language] || "Inne";
+}
 
 function getCategory(cat) {
   return SHOPPING_CATEGORIES.find((c) => c.value === cat) || SHOPPING_CATEGORIES[8];
@@ -45,9 +62,9 @@ function handleQtyInput(value, unit, setter) {
   if (isValidQtyInput(value, unit)) setter(value);
 }
 
-function formatLocalDateTime(dateString) {
+function formatLocalDateTime(dateString, language = "pl") {
   const date = new Date(dateString);
-  return date.toLocaleDateString("pl-PL", {
+  return date.toLocaleDateString(getLocale(language), {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -63,11 +80,12 @@ export default function ShoppingPanel({
   headers,
   items,
   setItems,
+  recipes = [],
   onUserUpdate,
   onToast,
   enqueueRequest,
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   // Stany formularza dodawania
   const [name, setName] = useState("");
@@ -86,6 +104,50 @@ export default function ShoppingPanel({
   const [summary, setSummary] = useState(null);
   const [defaultCategory, setDefaultCategory] = useState("other");
   const [showDefaultImport, setShowDefaultImport] = useState(false);
+  const [showRecipePicker, setShowRecipePicker] = useState(false);
+  const [pickedRecipeId, setPickedRecipeId] = useState(null);
+  const [pickedServings, setPickedServings] = useState(1);
+  const [pickedIngIndices, setPickedIngIndices] = useState(new Set());
+
+  const activePickedRecipe = useMemo(
+    () => recipes.find((r) => r.id === pickedRecipeId) || null,
+    [recipes, pickedRecipeId]
+  );
+
+  const openRecipeChoice = (recipe) => {
+    setPickedRecipeId(recipe.id);
+    setPickedServings(recipe.servings || 1);
+    setPickedIngIndices(new Set((recipe.ingredients || []).map((_, idx) => idx)));
+  };
+
+  const addPickedRecipeToShopping = async () => {
+    if (!activePickedRecipe) return;
+    const indices = Array.from(pickedIngIndices);
+    if (indices.length === 0) {
+      onToast("Wybierz przynajmniej jeden składnik");
+      return;
+    }
+    enqueueRequest(async () => {
+      try {
+        const res = await axios.post(
+          `${api}/recipes/${activePickedRecipe.id}/to-shopping`,
+          {
+            servings: Math.max(0.5, Number(pickedServings) || activePickedRecipe.servings || 1),
+            ingredient_indices: indices,
+            merge: true,
+          },
+          { headers }
+        );
+        if (Array.isArray(res.data?.items)) setItems(res.data.items);
+        await loadSummary();
+        onToast(`📖 Dodano ${res.data?.added_count || 0}, połączono ${res.data?.updated_count || 0} składników`);
+        setShowRecipePicker(false);
+        setPickedRecipeId(null);
+      } catch (err) {
+        onToast(err.response?.data?.detail || "Błąd dodawania z przepisu");
+      }
+    });
+  };
 
   // Zapisuje edytowany produkt
   const saveItem = async (id, form) => {
@@ -469,30 +531,30 @@ export default function ShoppingPanel({
     <div className="module-panel shopping-panel">
       {/* Nagłówek listy zakupów */}
       <div className="shopping-header">
-        <h3>🛒 Lista zakupów</h3>
+        <h3>{t("shoppingListTitle")}</h3>
       </div>
 
       {/* Podsumowanie finansowe */}
       {summary && (
         <div className="earnings-summary">
           <div className="earnings-stat">
-            <span className="earnings-stat-label">Lista</span>
+            <span className="earnings-stat-label">{t("shoppingSummaryList")}</span>
             <strong>{formatMoney(summary.current_list ?? 0)}</strong>
           </div>
           <div className="earnings-stat">
-            <span className="earnings-stat-label">Dzień</span>
+            <span className="earnings-stat-label">{t("shoppingSummaryDay")}</span>
             <strong>{formatMoney(Object.values(summary.by_day ?? {}).slice(-1)[0] ?? 0)}</strong>
           </div>
           <div className="earnings-stat">
-            <span className="earnings-stat-label">Tydzień</span>
+            <span className="earnings-stat-label">{t("shoppingSummaryWeek")}</span>
             <strong>{formatMoney(Object.values(summary.by_week ?? {}).slice(-1)[0] ?? 0)}</strong>
           </div>
           <div className="earnings-stat">
-            <span className="earnings-stat-label">Miesiąc</span>
+            <span className="earnings-stat-label">{t("shoppingSummaryMonth")}</span>
             <strong>{formatMoney(Object.values(summary.by_month ?? {}).slice(-1)[0] ?? 0)}</strong>
           </div>
           <div className="earnings-stat muted">
-            <span className="earnings-stat-label">Łącznie</span>
+            <span className="earnings-stat-label">{t("shoppingSummaryAll")}</span>
             <strong>{formatMoney(summary.all_time ?? 0)}</strong>
           </div>
         </div>
@@ -500,11 +562,11 @@ export default function ShoppingPanel({
 
       {/* Formularz dodawania produktu */}
       <div className="add-task">
-        <h3>🛒 Dodaj produkt</h3>
+        <h3>{t("shoppingAddTitle")}</h3>
         <div className="form-row-inline">
-          <div style={{ position: "relative", flex: 1 }}>
+          <div className="suggest-input-wrap">
             <input
-              placeholder="Nazwa (wymagane)"
+              placeholder={t("nameRequired")}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -526,7 +588,7 @@ export default function ShoppingPanel({
           </div>
           <input
             className="input-small"
-            placeholder="Ilość"
+            placeholder={t("shoppingQty")}
             value={qty}
             onChange={(e) => handleQtyInput(e.target.value, unit, setQty)}
           />
@@ -535,27 +597,127 @@ export default function ShoppingPanel({
             <option value="kg">kg</option>
             <option value="l">l</option>
           </select>
-          <input className="input-small" placeholder="Cena jedn. (zł)" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} type="number" step="0.01" min="0" />
+          <input className="input-small" placeholder={t("shoppingUnitPrice")} value={editPrice} onChange={(e) => setEditPrice(e.target.value)} type="number" step="0.01" min="0" />
           <select value={category} onChange={(e) => setCategory(e.target.value)}>
             {SHOPPING_CATEGORIES.map((c) => (
-              <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>
+              <option key={c.value} value={c.value}>{c.emoji} {getShoppingCategoryLabel(c.value, language)}</option>
             ))}
           </select>
         </div>
-        <button type="button" className="add-task-btn" onClick={addItem}>+ Dodaj do listy</button>
+        <button type="button" className="add-task-btn" onClick={addItem}>{t("shoppingAddBtn")}</button>
       </div>
 
       {/* Wyszukiwarka */}
-      <input className="search-input" placeholder="🔍 Szukaj produktu..." value={search} onChange={(e) => setSearch(e.target.value)} />
+      <input className="search-input" placeholder={t("shoppingSearchPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} />
 
       {/* Przyciski akcji */}
       <div className="import-export-row">
+        <button
+          type="button"
+          className={`export-btn ${showRecipePicker ? "is-active" : ""}`}
+          onClick={() => {
+            const next = !showRecipePicker;
+            setShowRecipePicker(next);
+            if (!next) setPickedRecipeId(null);
+          }}
+        >
+          {t("shoppingFromRecipe")}
+        </button>
         <button type="button" className="icon-btn history-btn" onClick={selectAll} title={t("selectAll")}>✅ {t("selectAll")}</button>
         <button type="button" className="icon-btn history-btn" onClick={loadHistory} title={t("historyList")}>📜 {t("historyList")}</button>
         <button type="button" className="icon-btn save-history-btn" onClick={completeShoppingList} title={t("completeList")}>💾 {t("completeList")}</button>
         <button type="button" className="icon-btn" onClick={exportDefaultArticles} title={t("exportDefault")}>📥</button>
-        <button type="button" className="icon-btn" onClick={() => setShowDefaultImport(!showDefaultImport)} title="Importuj domyślne artykuły">📤</button>
+        <button type="button" className="icon-btn" onClick={() => setShowDefaultImport(!showDefaultImport)} title={t("shoppingImportDefault")}>📤</button>
       </div>
+
+      {/* Wybór przepisu do dodania składników */}
+      {showRecipePicker && (
+        <div className="add-task recipe-picker-panel">
+          <div className="history-header">
+            <h3>{t("shoppingPickRecipeTitle")}</h3>
+            <button type="button" className="icon-btn" onClick={() => { setShowRecipePicker(false); setPickedRecipeId(null); }} aria-label={t("close")}>✕</button>
+          </div>
+
+          {recipes.length === 0 ? (
+            <p className="panel-hint">{t("shoppingNoRecipes")}</p>
+          ) : !activePickedRecipe ? (
+            <div className="recipe-picker-grid">
+              {recipes.map((recipe) => {
+                const count = (recipe.ingredients || []).length;
+                return (
+                  <button
+                    key={recipe.id}
+                    type="button"
+                    className="recipe-picker-item"
+                    onClick={() => openRecipeChoice(recipe)}
+                    disabled={count === 0}
+                  >
+                    <strong>{recipe.title}</strong>
+                    <span>🍽️ {recipe.servings || 1} {t("recipesServingsShort")} · 🥕 {count} {t("recipesIngredientsShort")}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="recipe-to-shopping-box">
+              <div className="recipe-to-shopping-top">
+                <strong>{activePickedRecipe.title}</strong>
+                <label htmlFor="shopping-recipe-servings">{t("recipesServingsCount")}</label>
+                <input
+                  id="shopping-recipe-servings"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={pickedServings}
+                  onChange={(e) => setPickedServings(e.target.value)}
+                />
+                <button type="button" className="export-btn" onClick={() => setPickedRecipeId(null)}>
+                  {t("shoppingOtherRecipe")}
+                </button>
+              </div>
+              <div className="recipe-check-list">
+                {(activePickedRecipe.ingredients || []).map((ing, idx) => {
+                  const checked = pickedIngIndices.has(idx);
+                  const cat = getCategory(ing.category);
+                  const base = Math.max(1, Number(activePickedRecipe.servings) || 1);
+                  const parsed = parseFloat(String(ing.quantity || "").replace(",", "."));
+                  const scaled = !Number.isNaN(parsed)
+                    ? String(parseFloat(((parsed * (Number(pickedServings) || base)) / base).toFixed(2))).replace(".", ",")
+                    : ing.quantity || "";
+                  return (
+                    <label key={idx} className={`recipe-check-item ${checked ? "is-checked" : ""}`}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setPickedIngIndices((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(idx)) next.delete(idx);
+                            else next.add(idx);
+                            return next;
+                          })
+                        }
+                      />
+                      <span>
+                        {cat.emoji} {ing.name}
+                        {scaled ? ` — ${scaled} ${ing.unit}` : ""}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className="row">
+                <button type="button" className="rate-save-btn" onClick={addPickedRecipeToShopping}>
+                  + {t("shoppingAddSelected")} ({pickedIngIndices.size}) {t("shoppingToList")}
+                </button>
+                <button type="button" className="cancel-btn" onClick={() => { setShowRecipePicker(false); setPickedRecipeId(null); }}>
+                  {t("cancel")}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Filtry i statystyki */}
       <div className="stats-bar">
@@ -569,9 +731,9 @@ export default function ShoppingPanel({
           ))}
         </div>
         <div className="stats-counter">
-          <span>Wszystkich: <strong>{items.length}</strong></span>
-          <span>Kupionych: <strong>{boughtCount}</strong></span>
-          <span>Pozostało: <strong>{leftCount}</strong></span>
+          <span>{t("statAll")}: <strong>{items.length}</strong></span>
+          <span>{t("shoppingBought")}: <strong>{boughtCount}</strong></span>
+          <span>{t("shoppingLeft")}: <strong>{leftCount}</strong></span>
         </div>
       </div>
 
@@ -579,14 +741,14 @@ export default function ShoppingPanel({
       {items.length > 0 && (
         <div className="progress-wrap">
           <div className="progress-bar"><div className="progress-fill" style={{ width: `${percent}%` }} /></div>
-          <span>{percent}% ukończone</span>
+          <span>{percent}% {t("progressCompleted")}</span>
         </div>
       )}
 
       {/* Lista produktów */}
       <div className="product-list">
         {filtered.length === 0 && (
-          <p className="empty">{items.length ? "Brak produktów pasujących do filtrów." : "Lista jest pusta. Dodaj pierwszy produkt! 🛒"}</p>
+          <p className="empty">{items.length ? t("shoppingNoMatch") : t("shoppingEmpty")}</p>
         )}
         {filtered.map((item) => {
           const cat = getCategory(item.category);
@@ -597,43 +759,41 @@ export default function ShoppingPanel({
                 {item.bought ? "✓" : ""}
               </button>
               {editing ? (
-                // Tryb edycji
                 <div className="edit-mode">
-                  <input value={editForm.name || ""} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} placeholder="Nazwa" />
+                  <input value={editForm.name || ""} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} placeholder={t("nameRequired")} />
                   <input
                     className="input-small"
                     value={editForm.qty || ""}
                     onChange={(e) => handleQtyInput(e.target.value, editForm.unit || "szt", (v) => setEditForm({ ...editForm, qty: v }))}
-                    placeholder="Ilość"
+                    placeholder={t("shoppingQty")}
                   />
                   <select value={editForm.unit || "szt"} onChange={(e) => setEditForm({ ...editForm, unit: e.target.value })}>
                     <option value="szt">szt.</option>
                     <option value="kg">kg</option>
                     <option value="l">l</option>
                   </select>
-                  <input className="input-small" value={editForm.price || ""} onChange={(e) => setEditForm({ ...editForm, price: e.target.value })} placeholder="Cena jedn. (zł)" type="number" step="0.01" min="0" />
+                  <input className="input-small" value={editForm.price || ""} onChange={(e) => setEditForm({ ...editForm, price: e.target.value })} placeholder={t("shoppingUnitPrice")} type="number" step="0.01" min="0" />
                   <select value={editForm.cat || "other"} onChange={(e) => setEditForm({ ...editForm, cat: e.target.value })}>
                     {SHOPPING_CATEGORIES.map((c) => (
-                      <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>
+                      <option key={c.value} value={c.value}>{c.emoji} {getShoppingCategoryLabel(c.value, language)}</option>
                     ))}
                   </select>
                   <button type="button" className="save-mini" onClick={() => saveEdit(item)}>✓</button>
                   <button type="button" className="cancel-mini" onClick={cancelEdit}>✗</button>
                 </div>
               ) : (
-                // Widok normalny
                 <>
                   <div className="task-info">
                     <h4 className={item.bought ? "done" : ""}>{item.name}</h4>
                     <div className="task-meta">
                       {item.quantity && <span className="badge category">{formatQuantity(item.quantity)} {item.unit || "szt"}</span>}
-                      <span className="badge category">{cat.emoji} {cat.label}</span>
+                      <span className="badge category">{cat.emoji} {getShoppingCategoryLabel(cat.value, language)}</span>
                       {formatPriceBadge(item)}
                     </div>
                   </div>
                   <div className="task-actions">
-                    <button type="button" className="icon-btn" onClick={() => startEditItem(item)} title="Edytuj">✏️</button>
-                    <button type="button" className="icon-btn delete" onClick={() => deleteItem(item)} title="Usuń">🗑️</button>
+                    <button type="button" className="icon-btn" onClick={() => startEditItem(item)} title={t("edit")}>✏️</button>
+                    <button type="button" className="icon-btn delete" onClick={() => deleteItem(item)} title={t("delete")}>🗑️</button>
                   </div>
                 </>
               )}
@@ -644,18 +804,18 @@ export default function ShoppingPanel({
 
       {/* Przycisk usuwania kupionych */}
       {boughtCount > 0 && (
-        <button type="button" className="danger-btn" onClick={clearBought}>🗑️ Usuń kupione ({boughtCount})</button>
+        <button type="button" className="danger-btn" onClick={clearBought}>🗑️ {t("delete")} ({boughtCount})</button>
       )}
 
       {/* Panel historii zakupów */}
       {showHistory && (
         <div className="history-panel">
           <div className="history-header">
-            <h3>📜 Historia list zakupów</h3>
-            <button type="button" className="icon-btn" onClick={() => setShowHistory(false)}>✕</button>
+            <h3>📜 {t("historyList")}</h3>
+            <button type="button" className="icon-btn" onClick={() => setShowHistory(false)} aria-label={t("close")}>✕</button>
           </div>
           {history.length === 0 ? (
-            <p className="empty">Brak zapisanych list w historii.</p>
+            <p className="empty">{t("noHistoryYet")}</p>
           ) : (
             <div className="history-list">
               {history.map((h) => {
@@ -665,41 +825,26 @@ export default function ShoppingPanel({
                 const canEdit = hoursSinceCompletion < 24;
 
                 return (
-                  <div key={h.id} className="history-card" style={{ cursor: "pointer" }} onClick={() => viewHistoryDetail(h.id)}>
+                  <div key={h.id} className="history-card" onClick={() => viewHistoryDetail(h.id)}>
                     <div className="history-info">
-                      <span className="history-date">{formatLocalDateTime(h.completed_at)}</span>
-                      <span className="history-count">{h.total_items} produktów</span>
-                      <span className="history-total" style={{ color: "#ff8906", fontSize: "0.85rem" }}>
+                      <span className="history-date">{formatLocalDateTime(h.completed_at, language)}</span>
+                      <span className="history-count">{h.total_items} {t("shoppingProducts")}</span>
+                      <span className="history-total">
                         💰 {formatMoney(h.total_spent)}
                       </span>
                       {!canEdit && (
-                        <span className="badge locked-badge" style={{ marginTop: "4px" }}>🔒 Zablokowane (24h)</span>
+                        <span className="badge locked-badge">{t("shoppingLocked24h")}</span>
                       )}
                     </div>
                     <div className="history-actions" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => loadFromHistory(h.id)}
-                        title="Wczytaj listę"
-                      >
-                        📋
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => exportHistory(h.id)}
-                        title="Eksportuj listę"
-                      >
-                        📥
-                      </button>
+                      <button type="button" className="icon-btn" onClick={() => loadFromHistory(h.id)} title={t("copy")}>📋</button>
+                      <button type="button" className="icon-btn" onClick={() => exportHistory(h.id)} title="Export">📥</button>
                       <button
                         type="button"
                         className="icon-btn delete"
                         onClick={() => deleteHistory(h.id, canEdit)}
-                        title={canEdit ? "Usuń" : "Nie można usunąć (minęło 24h)"}
+                        title={canEdit ? t("delete") : t("shoppingCannotDelete24h")}
                         disabled={!canEdit}
-                        style={{ opacity: canEdit ? 1 : 0.5 }}
                       >
                         🗑️
                       </button>
@@ -715,7 +860,7 @@ export default function ShoppingPanel({
       {/* Modal importu domyślnych artykułów */}
       {showDefaultImport && (
         <div className="add-task">
-          <h3>📤 Importuj domyślne artykuły</h3>
+          <h3>{t("shoppingImportDefault")}</h3>
           <input
             type="file"
             accept=".txt"
@@ -728,7 +873,7 @@ export default function ShoppingPanel({
             }}
           />
           <div className="row">
-            <button type="button" className="cancel-btn" onClick={() => setShowDefaultImport(false)}>Anuluj</button>
+            <button type="button" className="cancel-btn" onClick={() => setShowDefaultImport(false)}>{t("cancel")}</button>
           </div>
         </div>
       )}
@@ -737,15 +882,15 @@ export default function ShoppingPanel({
       {selectedHistory && historyDetail && (
         <div className="history-detail-panel">
           <div className="history-header">
-            <h3>📋 Szczegóły listy z {formatLocalDateTime(historyDetail.completed_at)}</h3>
-            <button type="button" className="icon-btn" onClick={() => { setSelectedHistory(null); setHistoryDetail(null); }}>✕</button>
+            <h3>{t("shoppingHistoryDetailTitle")} {formatLocalDateTime(historyDetail.completed_at, language)}</h3>
+            <button type="button" className="icon-btn" onClick={() => { setSelectedHistory(null); setHistoryDetail(null); }} aria-label={t("close")}>✕</button>
           </div>
           <div className="history-items">
-            <div className="history-summary" style={{ marginBottom: "12px", padding: "8px", background: "#2a2a3e", borderRadius: "8px" }}>
-              <span>📦 {historyDetail.total_items} produktów</span>
-              <span style={{ marginLeft: "16px", color: "#ff8906" }}>💰 {formatMoney(historyDetail.total_spent)}</span>
+            <div className="history-summary">
+              <span>📦 {historyDetail.total_items} {t("shoppingProducts")}</span>
+              <span className="history-summary-total">💰 {formatMoney(historyDetail.total_spent)}</span>
               {!historyDetail.can_edit && (
-                <span className="badge locked-badge" style={{ marginLeft: "16px" }}>🔒 Tylko podgląd (minęło 24h)</span>
+                <span className="badge locked-badge">{t("shoppingViewOnly24h")}</span>
               )}
             </div>
             {JSON.parse(historyDetail.items_json).map((item, idx) => {
@@ -756,7 +901,7 @@ export default function ShoppingPanel({
                     <h4 className="done">{item.name}</h4>
                     <div className="task-meta">
                       {item.quantity && <span className="badge category">{formatQuantity(item.quantity)} {item.unit || "szt"}</span>}
-                      <span className="badge category">{cat.emoji} {cat.label}</span>
+                      <span className="badge category">{cat.emoji} {getShoppingCategoryLabel(cat.value, language)}</span>
                       {formatPriceBadge(item)}
                     </div>
                   </div>
@@ -765,7 +910,7 @@ export default function ShoppingPanel({
             })}
           </div>
           <div className="history-footer">
-            <p>{historyDetail.can_edit ? "✅ Możesz edytować tę listę (mniej niż 24h)" : "🔒 Tylko podgląd (minęło więcej niż 24h)"}</p>
+            <p>{historyDetail.can_edit ? t("shoppingCanEdit24h") : t("shoppingViewOnly24h")}</p>
           </div>
         </div>
       )}

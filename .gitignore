@@ -1,0 +1,31 @@
+# Środowisko Python i cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Lokalna baza SQLite (dane użytkownika)
+backend/*.db
+backend/*.db-shm
+backend/*.db-wal
+backend/*.db-journal
+*.sqlite
+*.sqlite3
+
+# Node.js i build frontendu
+frontend/node_modules/
+frontend/dist/
+node_modules/
+dist/
+
+# Zmienne środowiskowe i logi
+.env
+.env.*
+*.log
+
+# Pliki systemowe i edytorów
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

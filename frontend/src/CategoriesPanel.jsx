@@ -1,7 +1,8 @@
-// Panel ustawień - zarządzanie domyślnymi artykułami zakupów
+// Panel ustawień - profil lokalny, kopia bazy i domyślne artykuły zakupów
 import { useState, useEffect } from "react";
 import axios from "axios";
-import { SHOPPING_CATEGORIES } from "./ShoppingPanel";
+import { SHOPPING_CATEGORIES, getShoppingCategoryLabel } from "./ShoppingPanel";
+import { useLanguage } from "./i18n.jsx";
 
 // Formatuje kwotę na polski format (np. 10,50 zł)
 function formatMoney(value) {
@@ -21,7 +22,21 @@ function getCategory(cat) {
   return SHOPPING_CATEGORIES.find((c) => c.value === cat) || SHOPPING_CATEGORIES[SHOPPING_CATEGORIES.length - 1];
 }
 
-export default function CategoriesPanel({ api, headers, onToast }) {
+export default function CategoriesPanel({
+  api,
+  headers,
+  onToast,
+  user,
+  onRenameProfile,
+  onDownloadBackup,
+  onResetProgress,
+  notificationsEnabled = false,
+  notificationsUnsupported = false,
+  onToggleNotifications,
+}) {
+  const { t, language } = useLanguage();
+  // Lokalna nazwa profilu
+  const [profileName, setProfileName] = useState(user?.username || "Gracz");
   // Lista domyślnych artykułów
   const [articles, setArticles] = useState([]);
   // Pola formularza dodania artykułu
@@ -36,13 +51,17 @@ export default function CategoriesPanel({ api, headers, onToast }) {
   const [editCat, setEditCat] = useState("other");
   const [editPrice, setEditPrice] = useState("");
 
+  useEffect(() => {
+    if (user?.username) setProfileName(user.username);
+  }, [user?.username]);
+
   // Ładuje domyślne artykuły z API
   const loadArticles = async () => {
     try {
       const res = await axios.get(`${api}/default-articles`, { headers });
       setArticles(res.data);
     } catch (err) {
-      onToast(err.response?.data?.detail || "Błąd ładowania artykułów");
+      onToast(err.response?.data?.detail || t("loadArticlesError"));
     }
   };
 
@@ -50,10 +69,20 @@ export default function CategoriesPanel({ api, headers, onToast }) {
     loadArticles();
   }, []);
 
+  const submitProfileName = async () => {
+    if (!onRenameProfile) return;
+    const clean = profileName.trim();
+    if (!clean) {
+      onToast(t("profileNameEmpty"));
+      return;
+    }
+    await onRenameProfile(clean);
+  };
+
   // Dodaje nowy domyślny artykuł
   const addArticle = async () => {
     if (!name.trim()) {
-      onToast("Podaj nazwę artykułu");
+      onToast(t("articleNameRequired"));
       return;
     }
     try {
@@ -63,19 +92,18 @@ export default function CategoriesPanel({ api, headers, onToast }) {
         category,
         default_price: parseFloat(parseRateInput(price)) || 0,
       }, { headers });
-      // Reset formularza
       setName("");
       setUnit("szt");
       setCategory("other");
       setPrice("");
-      onToast("✅ Dodano artykuł domyślny");
+      onToast(t("articleAdded"));
       loadArticles();
     } catch (err) {
       onToast(err.response?.data?.detail || "Błąd dodawania");
     }
   };
 
-  // Rozpoczyna edycję artykułu - wypełnia formularz danymi
+  // Rozpoczyna edycję artykułu
   const startEdit = (article) => {
     setEditingId(article.id);
     setEditName(article.name);
@@ -94,13 +122,12 @@ export default function CategoriesPanel({ api, headers, onToast }) {
         category: editCat,
         default_price: parseFloat(parseRateInput(editPrice)) || 0
       }, { headers });
-      // Reset stanu edycji
       setEditingId(null);
       setEditName("");
       setEditUnit("szt");
       setEditCat("other");
       setEditPrice("");
-      onToast("✅ Zaktualizowano artykuł");
+      onToast(t("articleUpdated"));
       loadArticles();
     } catch (err) {
       onToast(err.response?.data?.detail || "Błąd aktualizacji");
@@ -111,7 +138,7 @@ export default function CategoriesPanel({ api, headers, onToast }) {
   const deleteArticle = async (id) => {
     try {
       await axios.delete(`${api}/default-articles/${id}`, { headers });
-      onToast("🗑️ Usunięto artykuł");
+      onToast(t("articleDeleted"));
       loadArticles();
     } catch (err) {
       onToast(err.response?.data?.detail || "Błąd usuwania");
@@ -120,38 +147,95 @@ export default function CategoriesPanel({ api, headers, onToast }) {
 
   return (
     <div className="module-panel settings-panel">
+      {/* Sekcja profilu i danych lokalnych */}
+      {user && (
+        <div className="day-tasks-panel settings-local-card">
+          <div className="tasks-header">
+            <h3>{t("profileAndLocalData")}</h3>
+            <span className="badge category">SQLite {t("offlineBadge")}</span>
+          </div>
+
+          <div className="settings-grid">
+            <div className="settings-block">
+              <label className="settings-label" htmlFor="local-profile-name">{t("profileNameLabel")}</label>
+              <div className="form-row-inline settings-inline-row">
+                <input
+                  id="local-profile-name"
+                  value={profileName}
+                  maxLength={40}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && submitProfileName()}
+                  placeholder={t("profileNamePlaceholder")}
+                />
+                <button type="button" className="rate-save-btn" onClick={submitProfileName}>
+                  {t("save")}
+                </button>
+              </div>
+            </div>
+
+            <div className="settings-block">
+              <span className="settings-label">{t("notificationsAndBackup")}</span>
+              <div className="settings-actions-row">
+                {onToggleNotifications && (
+                  <button
+                    type="button"
+                    className={`export-btn ${notificationsEnabled ? "is-active" : ""}`}
+                    onClick={onToggleNotifications}
+                    disabled={notificationsUnsupported}
+                    title={notificationsUnsupported ? t("notificationsUnsupported") : undefined}
+                  >
+                    {notificationsEnabled ? t("disableNotifBtn") : t("enableNotifBtn")}
+                  </button>
+                )}
+                {onDownloadBackup && (
+                  <button type="button" className="export-btn" onClick={onDownloadBackup}>
+                    {t("backupShort")}
+                  </button>
+                )}
+                {onResetProgress && (
+                  <button type="button" className="danger-btn danger-btn--inline" onClick={onResetProgress}>
+                    {t("resetProgressShort")}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Formularz dodawania artykułu */}
       <div className="add-task">
-        <h3>➕ Dodaj artykuł domyślny</h3>
+        <h3>{t("addDefaultArticleTitle")}</h3>
         <div className="form-row-inline">
           <input
-            placeholder="Nazwa (wymagane)"
+            placeholder={t("nameRequired")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && addArticle()}
           />
-          <select className="input-small" style={{ width: '100px', flex: '0 0 auto' }} value={unit} onChange={(e) => setUnit(e.target.value)}>
+          <select className="input-small unit-select" value={unit} onChange={(e) => setUnit(e.target.value)}>
             <option value="szt">szt</option>
             <option value="kg">kg</option>
             <option value="l">l</option>
           </select>
-          <input className="input-small" placeholder="Cena (zł)" value={price} onChange={(e) => setPrice(e.target.value)} />
+          <input className="input-small" placeholder={t("priceLabel")} value={price} onChange={(e) => setPrice(e.target.value)} />
           <select value={category} onChange={(e) => setCategory(e.target.value)}>
             {SHOPPING_CATEGORIES.map((c) => (
-              <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>
+              <option key={c.value} value={c.value}>{c.emoji} {getShoppingCategoryLabel(c.value, language)}</option>
             ))}
           </select>
         </div>
-        <button type="button" className="add-task-btn" onClick={addArticle}>+ Dodaj artykuł</button>
+        <button type="button" className="add-task-btn" onClick={addArticle}>{t("addArticleBtn")}</button>
       </div>
 
       {/* Lista artykułów */}
       <div className="day-tasks-panel">
         <div className="tasks-header">
-          <h3>📦 Artykuły domyślne</h3>
+          <h3>{t("defaultArticlesTitle")}</h3>
+          <span className="stats-counter">{t("total")}: <strong>{articles.length}</strong></span>
         </div>
         {articles.length === 0 && (
-          <p className="empty">Brak artykułów domyślnych. Dodaj pierwszy, aby móc go szybko wybierać przy dodawaniu do listy zakupów!</p>
+          <p className="empty">{t("defaultArticlesEmpty")}</p>
         )}
         {articles.map((article) => {
           const cat = getCategory(article.category);
@@ -159,18 +243,17 @@ export default function CategoriesPanel({ api, headers, onToast }) {
           return (
             <div key={article.id} className="task-card shopping-card easy">
               {editing ? (
-                // Tryb edycji
                 <div className="edit-mode">
-                  <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Nazwa" />
-                  <select className="input-small" style={{ width: '100px', flex: '0 0 auto' }} value={editUnit} onChange={(e) => setEditUnit(e.target.value)}>
+                  <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={t("nameRequired")} />
+                  <select className="input-small unit-select" value={editUnit} onChange={(e) => setEditUnit(e.target.value)}>
                     <option value="szt">szt</option>
                     <option value="kg">kg</option>
                     <option value="l">l</option>
                   </select>
-                  <input className="input-small" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} placeholder="Cena (zł)" />
+                  <input className="input-small" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} placeholder={t("priceLabel")} />
                   <select value={editCat} onChange={(e) => setEditCat(e.target.value)}>
                     {SHOPPING_CATEGORIES.map((c) => (
-                      <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>
+                      <option key={c.value} value={c.value}>{c.emoji} {getShoppingCategoryLabel(c.value, language)}</option>
                     ))}
                   </select>
                   <button type="button" className="save-mini" onClick={saveEdit}>✓</button>
@@ -183,19 +266,18 @@ export default function CategoriesPanel({ api, headers, onToast }) {
                   }}>✗</button>
                 </div>
               ) : (
-                // Widok normalny
                 <>
                   <div className="task-info">
                     <h4>{article.name}</h4>
                     <div className="task-meta">
                       <span className="badge category">{article.unit || "szt"}</span>
-                      <span className="badge category">{cat.emoji} {cat.label}</span>
+                      <span className="badge category">{cat.emoji} {getShoppingCategoryLabel(cat.value, language)}</span>
                       {article.default_price > 0 && <span className="badge category">💰 {formatMoney(article.default_price)}</span>}
                     </div>
                   </div>
                   <div className="task-actions">
-                    <button type="button" className="icon-btn" onClick={() => startEdit(article)} title="Edytuj">✏️</button>
-                    <button type="button" className="icon-btn delete" onClick={() => deleteArticle(article.id)} title="Usuń">🗑️</button>
+                    <button type="button" className="icon-btn" onClick={() => startEdit(article)} title={t("edit")}>✏️</button>
+                    <button type="button" className="icon-btn delete" onClick={() => deleteArticle(article.id)} title={t("delete")}>🗑️</button>
                   </div>
                 </>
               )}

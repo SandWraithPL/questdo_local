@@ -862,6 +862,54 @@ class DefaultArticleUpdate(BaseModel):
 class ShoppingHistoryCreate(BaseModel):
     items_json: str
     total_items: int
+
+
+class RecipeIngredient(BaseModel):
+    name: str
+    quantity: Optional[str] = ''
+    unit: Optional[str] = 'szt'
+    category: Optional[str] = 'other'
+    price: float = 0.0
+
+
+class RecipeCreate(BaseModel):
+    title: str
+    description: Optional[str] = ''
+    servings: int = 1
+    prep_time: Optional[int] = None
+    instructions: Optional[str] = ''
+    ingredients: List[RecipeIngredient] = []
+
+
+class RecipeUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    servings: Optional[int] = None
+    prep_time: Optional[int] = None
+    instructions: Optional[str] = None
+    ingredients: Optional[List[RecipeIngredient]] = None
+
+
+class RecipeToShoppingRequest(BaseModel):
+    servings: Optional[float] = None
+    ingredient_indices: Optional[List[int]] = None
+    merge: bool = True
+
+
+class NoteCreate(BaseModel):
+    title: str
+    category: Optional[str] = 'inne'
+    content: Optional[str] = ''
+    tags: Optional[str] = ''
+    pinned: bool = False
+
+
+class NoteUpdate(BaseModel):
+    title: Optional[str] = None
+    category: Optional[str] = None
+    content: Optional[str] = None
+    tags: Optional[str] = None
+    pinned: Optional[bool] = None
     total_spent: float = 0.0
     notes: str = ''
     is_template: bool = False
@@ -3242,6 +3290,353 @@ def export_shopping_history(history_id: int, current_user: models.User = Depends
         'content': "\n".join(lines),
         'filename': f"questdo-shopping-history-{history.completed_at.strftime('%Y-%m-%d-%H-%M')}.txt"
     }
+
+
+# ===== PRZEPISY =====
+
+def _format_scaled_quantity(value: float) -> str:
+    if abs(value - round(value)) < 1e-6:
+        return str(int(round(value)))
+    return f"{value:.2f}".rstrip('0').rstrip('.')
+
+
+def _parse_optional_float(raw) -> Optional[float]:
+    if raw is None:
+        return None
+    text = str(raw).strip().replace(',', '.')
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def _normalize_ingredients(ingredients: List[RecipeIngredient]) -> list[dict]:
+    normalized = []
+    for ing in ingredients:
+        name = (ing.name or '').strip()
+        if not name:
+            continue
+        normalized.append({
+            'name': name,
+            'quantity': str(ing.quantity or '').strip().replace(',', '.'),
+            'unit': (ing.unit or 'szt').strip() or 'szt',
+            'category': validate_shopping_category(ing.category or 'other'),
+            'price': max(0.0, float(ing.price or 0.0)),
+        })
+    return normalized
+
+
+def _serialize_recipe(recipe: models.Recipe) -> dict:
+    try:
+        ingredients = json.loads(recipe.ingredients_json or '[]')
+        if not isinstance(ingredients, list):
+            ingredients = []
+    except Exception:
+        ingredients = []
+    return {
+        'id': recipe.id,
+        'title': recipe.title,
+        'description': recipe.description or '',
+        'servings': recipe.servings or 1,
+        'prep_time': recipe.prep_time,
+        'instructions': recipe.instructions or '',
+        'ingredients': ingredients,
+        'created_at': recipe.created_at.isoformat() if recipe.created_at else None,
+        'updated_at': recipe.updated_at.isoformat() if recipe.updated_at else None,
+    }
+
+
+@app.get('/recipes')
+def list_recipes(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.query(models.Recipe).filter(
+        models.Recipe.owner_id == current_user.id
+    ).order_by(models.Recipe.updated_at.desc(), models.Recipe.id.desc()).all()
+    return [_serialize_recipe(r) for r in rows]
+
+
+@app.post('/recipes')
+def create_recipe(data: RecipeCreate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    title = (data.title or '').strip()
+    if not title:
+        raise HTTPException(status_code=400, detail='Nazwa przepisu jest wymagana')
+    servings = max(1, int(data.servings or 1))
+    prep_time = int(data.prep_time) if data.prep_time is not None and int(data.prep_time) >= 0 else None
+    ingredients = _normalize_ingredients(data.ingredients)
+    row = models.Recipe(
+        owner_id=current_user.id,
+        title=title,
+        description=(data.description or '').strip(),
+        servings=servings,
+        prep_time=prep_time,
+        instructions=(data.instructions or '').strip(),
+        ingredients_json=json.dumps(ingredients, ensure_ascii=False),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return _serialize_recipe(row)
+
+
+@app.patch('/recipes/{recipe_id}')
+def update_recipe(recipe_id: int, data: RecipeUpdate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.query(models.Recipe).filter(
+        models.Recipe.id == recipe_id,
+        models.Recipe.owner_id == current_user.id,
+    ).first()
+    if not row:
+        raise HTTPException(status_code=404, detail='Nie znaleziono przepisu')
+    if data.title is not None:
+        title = data.title.strip()
+        if not title:
+            raise HTTPException(status_code=400, detail='Nazwa przepisu nie może być pusta')
+        row.title = title
+    if data.description is not None:
+        row.description = data.description.strip()
+    if data.servings is not None:
+        row.servings = max(1, int(data.servings or 1))
+    if 'prep_time' in data.model_fields_set:
+        row.prep_time = int(data.prep_time) if data.prep_time is not None and int(data.prep_time) >= 0 else None
+    if data.instructions is not None:
+        row.instructions = data.instructions.strip()
+    if data.ingredients is not None:
+        row.ingredients_json = json.dumps(_normalize_ingredients(data.ingredients), ensure_ascii=False)
+    row.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(row)
+    return _serialize_recipe(row)
+
+
+@app.delete('/recipes/{recipe_id}')
+def delete_recipe(recipe_id: int, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.query(models.Recipe).filter(
+        models.Recipe.id == recipe_id,
+        models.Recipe.owner_id == current_user.id,
+    ).first()
+    if not row:
+        raise HTTPException(status_code=404, detail='Nie znaleziono przepisu')
+    db.delete(row)
+    db.commit()
+    return {'message': 'Usunięto przepis'}
+
+
+@app.post('/recipes/{recipe_id}/to-shopping')
+def add_recipe_to_shopping(
+    recipe_id: int,
+    payload: RecipeToShoppingRequest,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    recipe = db.query(models.Recipe).filter(
+        models.Recipe.id == recipe_id,
+        models.Recipe.owner_id == current_user.id,
+    ).first()
+    if not recipe:
+        raise HTTPException(status_code=404, detail='Nie znaleziono przepisu')
+
+    recipe_data = _serialize_recipe(recipe)
+    ingredients = recipe_data['ingredients']
+    if not ingredients:
+        raise HTTPException(status_code=400, detail='Przepis nie ma żadnych składników')
+
+    base_servings = max(1, int(recipe_data['servings'] or 1))
+    target_servings = float(payload.servings) if payload.servings and payload.servings > 0 else float(base_servings)
+    multiplier = target_servings / float(base_servings)
+
+    selected_indices = None
+    if payload.ingredient_indices is not None:
+        selected_indices = set(payload.ingredient_indices)
+
+    existing_unbought = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.owner_id == current_user.id,
+        models.ShoppingItem.bought == False,
+    ).all()
+    by_key = {}
+    for row in existing_unbought:
+        key = (decrypt_field(row.name).strip().lower(), (row.unit or 'szt').strip().lower())
+        by_key.setdefault(key, row)
+
+    added_count = 0
+    updated_count = 0
+
+    for idx, ing in enumerate(ingredients):
+        if selected_indices is not None and idx not in selected_indices:
+            continue
+        name = (ing.get('name') or '').strip()
+        if not name:
+            continue
+        unit = (ing.get('unit') or 'szt').strip() or 'szt'
+        category = validate_shopping_category(ing.get('category') or 'other')
+        price = max(0.0, float(ing.get('price') or 0.0))
+        raw_qty = ing.get('quantity', '')
+        parsed_qty = _parse_optional_float(raw_qty)
+        scaled_qty_str = ''
+        if parsed_qty is not None:
+            scaled_qty_str = _format_scaled_quantity(parsed_qty * multiplier)
+        elif raw_qty:
+            scaled_qty_str = str(raw_qty).strip()
+
+        key = (name.lower(), unit.lower())
+        existing_row = by_key.get(key) if payload.merge else None
+
+        if existing_row:
+            existing_qty = _parse_optional_float(decrypt_field(existing_row.quantity))
+            if existing_qty is not None and parsed_qty is not None:
+                new_qty = existing_qty + (parsed_qty * multiplier)
+                existing_row.quantity = encrypt_field(_format_scaled_quantity(new_qty))
+            elif scaled_qty_str and not decrypt_field(existing_row.quantity).strip():
+                existing_row.quantity = encrypt_field(scaled_qty_str)
+            if price > 0 and (existing_row.price or 0) <= 0:
+                existing_row.price = price
+            updated_count += 1
+        else:
+            enc = lm.encrypt_shopping_fields(name, scaled_qty_str)
+            new_row = models.ShoppingItem(
+                owner_id=current_user.id,
+                name=enc['name'],
+                quantity=enc['quantity'],
+                unit=unit,
+                category=category,
+                bought=False,
+                price=price,
+            )
+            db.add(new_row)
+            db.flush()
+            by_key[key] = new_row
+            added_count += 1
+
+        if not _find_default_article_by_name(db, current_user, name):
+            enc_def = lm.encrypt_shopping_fields(name, '')
+            db.add(models.DefaultArticle(
+                owner_id=current_user.id,
+                name=enc_def['name'],
+                quantity=enc_def['quantity'],
+                unit=unit,
+                category=category,
+                default_price=price,
+            ))
+
+    db.commit()
+
+    all_items = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.owner_id == current_user.id
+    ).order_by(
+        models.ShoppingItem.bought,
+        models.ShoppingItem.id.desc()
+    ).all()
+    return {
+        'added_count': added_count,
+        'updated_count': updated_count,
+        'items': [lm.shopping_to_dict(i) for i in all_items],
+    }
+
+
+# ===== NOTATKI ŻYCIOWE / WAŻNE INFORMACJE =====
+
+NOTE_CATEGORIES = {'dom', 'ubrania', 'auto', 'sprzet', 'zdrowie', 'finanse', 'dokumenty', 'inne'}
+
+
+def _validate_note_category(category: Optional[str]) -> str:
+    clean = (category or 'inne').strip().lower()
+    return clean if clean in NOTE_CATEGORIES else 'inne'
+
+
+def _normalize_tags(raw: Optional[str]) -> str:
+    if not raw:
+        return ''
+    parts = []
+    seen = set()
+    for token in str(raw).split(','):
+        cleaned = token.strip()
+        if cleaned and cleaned.lower() not in seen:
+            seen.add(cleaned.lower())
+            parts.append(cleaned)
+    return ', '.join(parts)
+
+
+def _serialize_note(note: models.LifeNote) -> dict:
+    return {
+        'id': note.id,
+        'title': note.title,
+        'category': note.category or 'inne',
+        'content': note.content or '',
+        'tags': note.tags or '',
+        'pinned': bool(note.pinned),
+        'created_at': note.created_at.isoformat() if note.created_at else None,
+        'updated_at': note.updated_at.isoformat() if note.updated_at else None,
+    }
+
+
+@app.get('/notes')
+def list_notes(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.query(models.LifeNote).filter(
+        models.LifeNote.owner_id == current_user.id
+    ).order_by(
+        models.LifeNote.pinned.desc(),
+        models.LifeNote.updated_at.desc(),
+        models.LifeNote.id.desc(),
+    ).all()
+    return [_serialize_note(n) for n in rows]
+
+
+@app.post('/notes')
+def create_note(data: NoteCreate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    title = (data.title or '').strip()
+    if not title:
+        raise HTTPException(status_code=400, detail='Tytuł notatki jest wymagany')
+    row = models.LifeNote(
+        owner_id=current_user.id,
+        title=title,
+        category=_validate_note_category(data.category),
+        content=(data.content or '').strip(),
+        tags=_normalize_tags(data.tags),
+        pinned=bool(data.pinned),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return _serialize_note(row)
+
+
+@app.patch('/notes/{note_id}')
+def update_note(note_id: int, data: NoteUpdate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.query(models.LifeNote).filter(
+        models.LifeNote.id == note_id,
+        models.LifeNote.owner_id == current_user.id,
+    ).first()
+    if not row:
+        raise HTTPException(status_code=404, detail='Nie znaleziono notatki')
+    if data.title is not None:
+        title = data.title.strip()
+        if not title:
+            raise HTTPException(status_code=400, detail='Tytuł notatki nie może być pusty')
+        row.title = title
+    if data.category is not None:
+        row.category = _validate_note_category(data.category)
+    if data.content is not None:
+        row.content = data.content.strip()
+    if data.tags is not None:
+        row.tags = _normalize_tags(data.tags)
+    if data.pinned is not None:
+        row.pinned = bool(data.pinned)
+    row.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(row)
+    return _serialize_note(row)
+
+
+@app.delete('/notes/{note_id}')
+def delete_note(note_id: int, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.query(models.LifeNote).filter(
+        models.LifeNote.id == note_id,
+        models.LifeNote.owner_id == current_user.id,
+    ).first()
+    if not row:
+        raise HTTPException(status_code=404, detail='Nie znaleziono notatki')
+    db.delete(row)
+    db.commit()
+    return {'message': 'Usunięto notatkę'}
 
 
 # ===== USTAWIENIA =====

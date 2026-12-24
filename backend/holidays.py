@@ -26,7 +26,7 @@ def calculate_easter(year: int) -> date:
 
 def get_fixed_holidays(year: int) -> List[dict]:
     """Zwraca listę świąt stałych (zawsze w tym samym dniu)."""
-    return [
+    items = [
         {"date": date(year, 1, 1), "name": "Nowy Rok", "day_type": "holiday"},
         {"date": date(year, 1, 6), "name": "Trzech Króli", "day_type": "holiday"},
         {"date": date(year, 5, 1), "name": "Święto Pracy", "day_type": "holiday"},
@@ -37,6 +37,10 @@ def get_fixed_holidays(year: int) -> List[dict]:
         {"date": date(year, 12, 25), "name": "Boże Narodzenie (1. dzień)", "day_type": "holiday"},
         {"date": date(year, 12, 26), "name": "Boże Narodzenie (2. dzień)", "day_type": "holiday"},
     ]
+    # Od 2025 roku Wigilia (24 grudnia) jest w Polsce dniem ustawowo wolnym od pracy
+    if year >= 2025:
+        items.append({"date": date(year, 12, 24), "name": "Wigilia Bożego Narodzenia", "day_type": "holiday"})
+    return items
 
 
 def get_movable_holidays(year: int) -> List[dict]:

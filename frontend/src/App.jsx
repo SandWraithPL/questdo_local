@@ -6,11 +6,19 @@ import axios from "axios";
 import "./index.css";
 // System i18n
 import { useLanguage, t as globalT } from "./i18n.jsx";
+import { translateHolidayName } from "./i18nHelpers";
 
 // Importy komponentów - każdy odpowiada za jedną sekcję aplikacji
 import DatePicker from "./DatePicker"; // Komponent wyboru daty
-import AppTabs, { readMainTab } from "./AppTabs"; // Nawigacja między zakładkami
+import AppTabs, {
+  TABS,
+  readMainTab,
+  readSidebarCollapsed,
+  writeSidebarCollapsed,
+} from "./AppTabs"; // Zwijana nawigacja boczna między zakładkami
 import ShoppingPanel from "./ShoppingPanel"; // Lista zakupów
+import RecipesPanel from "./RecipesPanel"; // Przepisy kulinarne połączone z zakupami
+import NotesPanel from "./NotesPanel"; // Ważne notatki życiowe
 import SchedulePanel from "./SchedulePanel"; // Plan zajęć
 import EarningsPanel from "./EarningsPanel"; // Zarobki z pracy
 import CategoriesPanel from "./CategoriesPanel"; // Ustawienia i kategorie
@@ -18,6 +26,7 @@ import RecurringPanel from "./RecurringPanel"; // Cykliczne wydarzenia
 import FreeDayManager from "./FreeDayManager"; // Zarządzanie dniami wolnymi
 import SharedCalendar from "./SharedCalendar";
 import LanguageSwitcher from "./LanguageSwitcher";
+import { ChevronDown, ChevronUp, CloseIcon, MenuIcon } from "./Icons";
 
 // Importy helpersów - funkcje pomocnicze
 import { getRecurringCategoriesForDate, toVirtualRecurringTasks } from "./recurringHelpers";
@@ -589,6 +598,7 @@ function readCalendarCollapsedPreference() {
 
 // Komponent Kalendarza - wyświetla zadania w widoku miesiąca, tygodnia lub dnia
 function Calendar({ tasks, recurringEvents = [], selectedDate, onDateSelect, onTaskToggle, onTaskDelete, freeDays = [], onFreeDayChange, headers }) {
+  const { t } = useLanguage();
   const selectedStr = selectedDate instanceof Date ? selectedDate.toISOString().slice(0, 10) : String(selectedDate).slice(0, 10);
   const freeDayManager = onFreeDayChange ? (
     <FreeDayManager
@@ -613,17 +623,17 @@ function Calendar({ tasks, recurringEvents = [], selectedDate, onDateSelect, onT
       renderItemMeta={(item) => (
         <div className="task-meta">
           {item.task_type === "event" && <span className="badge event-type">{getEventCategoryLabel(item.event_category)}</span>}
-          {item.task_type !== "event" && <span className={`badge ${item.difficulty}`}>{item.difficulty === "easy" ? "Łatwe" : item.difficulty === "medium" ? "Średnie" : "Trudne"}</span>}
+          {item.task_type !== "event" && <span className={`badge ${item.difficulty}`}>{item.difficulty === "easy" ? t("difficultyEasy") : item.difficulty === "medium" ? t("difficultyMedium") : t("difficultyHard")}</span>}
           {item.task_type !== "event" && <span className="badge category">{getCategoryEmoji(item.category)} {item.category}</span>}
-          {item.task_type === "event" && item.recurring_pattern && <span className="badge recurring">{item.recurring_pattern === "yearly" ? "🔄 Co rok" : item.recurring_pattern === "monthly" ? "🔄 Co miesiąc" : "🔄 Co tydzień"}</span>}
+          {item.task_type === "event" && item.recurring_pattern && <span className="badge recurring">{item.recurring_pattern === "yearly" ? t("everyYear") : item.recurring_pattern === "monthly" ? t("everyMonth") : t("everyWeek")}</span>}
           {item.reminder_offset_days !== null && item.reminder_offset_days !== undefined && <span className="badge reminder">{getReminderLabel(item.reminder_offset_days)}</span>}
         </div>
       )}
       onItemToggle={onTaskToggle}
       onItemDelete={onTaskDelete}
-      sectionTitle="📅 Kalendarz"
-      emptyLabel="Brak zadań na ten dzień"
-      itemNoun="zadań"
+      sectionTitle={t("calendarTitle")}
+      emptyLabel={t("noTasksForDay")}
+      itemNoun={t("tasksNoun")}
       freeDays={freeDays}
       recurringEvents={recurringEvents}
       freeDayManager={freeDayManager}
@@ -703,9 +713,9 @@ function ChallengesBar({ challenges }) {
         aria-expanded={!collapsed}
         aria-controls="questdo-challenges-body"
       >
-        <span className="challenges-section-title">🎯 Wyzwania na dziś</span>
-        <span className="challenges-section-meta">{completedGoals}/{challenges.goals.length} ukończone</span>
-        <span className="challenges-section-chevron" aria-hidden="true">{collapsed ? "▼" : "▲"}</span>
+        <span className="challenges-section-title">{t("dailyChallenges")}</span>
+        <span className="challenges-section-meta">{completedGoals}/{challenges.goals.length} {t("completedShort")}</span>
+        <span className="challenges-section-chevron" aria-hidden="true">{collapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}</span>
       </button>
       {!collapsed && (
         <div id="questdo-challenges-body" className="challenges-bar">
@@ -739,7 +749,7 @@ function ChallengesBar({ challenges }) {
 
 // Komponent panelu zadań dla wybranego dnia
 function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, onDelete, onSave, onToast, onUncheck, loadingTaskIds, deletingTaskIds, api, headers, onRefresh, freeDays = [] }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -747,7 +757,7 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
 
   // Zapisuje edytowane zadanie
   const saveItem = async (id, form) => {
-    if (!form.title?.trim()) { onToast("Tytuł jest wymagany"); return; }
+    if (!form.title?.trim()) { onToast(t("titleRequired")); return; }
     try {
       const task = tasks.find(item => item.id === id);
       const payload = {
@@ -762,7 +772,7 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
         ...(task?.exp_awarded ? {} : { difficulty: form.difficulty, category: form.category, due_date: form.due_date }),
       };
       await onSave(id, payload);
-    } catch (e) { onToast(e.response?.data?.detail || "Błąd zapisu"); }
+    } catch (e) { onToast(e.response?.data?.detail || t("saveError")); }
   };
 
   // Hook do edycji
@@ -774,7 +784,7 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
       if (canUncheckTask(task) && onUncheck) {
         onUncheck(task);
       } else if (!canUncheckTask(task)) {
-        onToast("Nie można odznaczyć tego zadania (minęło więcej niż 24h)");
+        onToast(t("cannotUncheck24h"));
       }
     } else {
       onToggle(task);
@@ -869,44 +879,56 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
     <div className="day-tasks-panel">
       <div className="tasks-header">
         <h3>
-          Questy - {dateLabel}
+          {t("questsHeading")} — {dateLabel}
           {(() => {
             const freeDay = freeDays.find(fd => fd.date === dateStr);
-            const holidayName = freeDay?.notes || null;
+            const holidayName = translateHolidayName(freeDay?.notes, language);
             return holidayName && (
-              <span style={{ fontWeight: 'normal', color: '#aaa' }}>
-                {' '}- <strong style={{ color: '#ff8906' }}>{holidayName}</strong>
+              <span className="tasks-holiday-note">
+                {' '}· <strong>{holidayName}</strong>
               </span>
             );
           })()}
         </h3>
+        <div className="stats-counter">
+          <span>{t("statAll")}: <strong>{allDay.length}</strong></span>
+          <span>{t("statDone")}: <strong>{doneCount}</strong></span>
+          <span>{t("statLeft")}: <strong>{questCount - doneCount}</strong></span>
+        </div>
       </div>
 
-      {/* Filtry statusu */}
-      <div className="filter-group">
-        {["all", "active", "done"].map(f => <button key={f} className={`filter-btn ${filter === f ? "active" : ""}`} onClick={() => setFilter(f)}>{f === "all" ? t("filterAll") : f === "active" ? t("filterActive") : t("filterCompleted")}</button>)}
+      {/* Kompaktowy pasek filtrów i wyszukiwania */}
+      <div className="tasks-toolbar">
+        <div className="filter-group" role="group" aria-label="Status zadań">
+          {["all", "active", "done"].map(f => (
+            <button key={f} type="button" className={`filter-btn ${filter === f ? "active" : ""}`} onClick={() => setFilter(f)}>
+              {f === "all" ? t("filterAll") : f === "active" ? t("filterActive") : t("filterCompleted")}
+            </button>
+          ))}
+        </div>
+        <div className="filter-group" role="group" aria-label="Typ zadań">
+          {["all", "quest", "event"].map(f => (
+            <button key={f} type="button" className={`filter-btn ${typeFilter === f ? "active" : ""}`} onClick={() => setTypeFilter(f)}>
+              {f === "all" ? t("filterAllTypes") : f === "quest" ? t("filterTypeQuests") : t("filterTypeEvents")}
+            </button>
+          ))}
+        </div>
+        <input className="search-input" type="search" placeholder={t("searchPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
-
-      {/* Filtry typu */}
-      <div className="filter-group" style={{ marginTop: '8px' }}>
-        {["all", "quest", "event"].map(f => <button key={f} className={`filter-btn ${typeFilter === f ? "active" : ""}`} onClick={() => setTypeFilter(f)}>{f === "all" ? t("filterAllTypes") : f === "quest" ? t("filterTypeQuests") : t("filterTypeEvents")}</button>)}
-      </div>
-      <input className="search-input" style={{ marginTop: '12px' }} type="search" placeholder={t("searchPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} />
       
       {/* Pasek postępu */}
-      {questCount > 0 && (<div className="progress-wrap"><div className="progress-bar"><div className="progress-fill" style={{ width: `${percent}%` }} /></div><span>{percent}% ukończone ({doneCount}/{questCount})</span></div>)}
-      <div className="stats-counter"><span>Wszystkich: <strong>{allDay.length}</strong></span><span>Ukończonych: <strong>{doneCount}</strong></span><span>Pozostało: <strong>{questCount - doneCount}</strong></span></div>
+      {questCount > 0 && (<div className="progress-wrap"><div className="progress-bar"><div className="progress-fill" style={{ width: `${percent}%` }} /></div><span>{percent}% {t("progressCompleted")} ({doneCount}/{questCount})</span></div>)}
       
-      {dayTasks.length === 0 && <div className="empty">{allDay.length ? "Brak questów pasujących do filtrów." : "Brak questów na ten dzień. Dodaj pierwszy! ⚔️"}</div>}
+      {dayTasks.length === 0 && <div className="empty">{allDay.length ? t("noMatchingQuests") : t("noQuestsToday")}</div>}
       
       {/* Modal kopiowania */}
       {copyModal && (
         <div className="add-task">
-          <h3>📋 Kopiuj quest</h3>
-          <DatePicker value={copyModal.targetDate} onChange={(date) => setCopyModal({ ...copyModal, targetDate: date })} label="Data docelowa" />
+          <h3>{t("copyQuestTitle")}</h3>
+          <DatePicker value={copyModal.targetDate} onChange={(date) => setCopyModal({ ...copyModal, targetDate: date })} label={t("targetDate")} />
           <div className="row">
-            <button type="button" className="add-task-btn" onClick={() => copyTask(copyModal.taskId, copyModal.targetDate)}>Kopiuj</button>
-            <button type="button" className="cancel-btn" onClick={() => setCopyModal(null)}>Anuluj</button>
+            <button type="button" className="add-task-btn" onClick={() => copyTask(copyModal.taskId, copyModal.targetDate)}>{t("copy")}</button>
+            <button type="button" className="cancel-btn" onClick={() => setCopyModal(null)}>{t("cancel")}</button>
           </div>
         </div>
       )}
@@ -922,16 +944,16 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
           {editing && !isVirtual ? (
             // Tryb edycji
             <div className="edit-mode">
-              <input value={editForm.title || ""} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} placeholder="Nazwa zadania" />
-              <textarea value={editForm.description || ""} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} placeholder="Opis (opcjonalnie)" rows="2" />
+              <input value={editForm.title || ""} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} placeholder={t("taskTitlePlaceholder")} />
+              <textarea value={editForm.description || ""} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} placeholder={t("taskDescOptional")} rows="2" />
               <div className="edit-row-inline">
                 <select value={editForm.task_type || "quest"} onChange={(e) => setEditForm({ ...editForm, task_type: e.target.value })}>
-                  <option value="quest">⚔️ Quest (do wykonania)</option>
-                  <option value="event">📅 Wydarzenie (urodziny, notatka)</option>
+                  <option value="quest">{t("questTypeQuest")}</option>
+                  <option value="event">{t("questTypeEvent")}</option>
                 </select>
                 {editForm.task_type !== "event" && !tasks.find(item => item.id === task.id)?.exp_awarded && (
                   <select value={editForm.difficulty || "easy"} onChange={(e) => setEditForm({ ...editForm, difficulty: e.target.value })}>
-                    <option value="easy">⚔️ Łatwe (+10 EXP)</option><option value="medium">🗡️ Średnie (+25 EXP)</option><option value="hard">💀 Trudne (+50 EXP)</option>
+                    <option value="easy">⚔️ {t("difficultyEasy")} (+10 EXP)</option><option value="medium">🗡️ {t("difficultyMedium")} (+25 EXP)</option><option value="hard">💀 {t("difficultyHard")} (+50 EXP)</option>
                   </select>
                 )}
               </div>
@@ -946,24 +968,24 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
               {editForm.task_type === "event" && (
                 <div className="edit-row-inline">
                   <select value={editForm.event_category || ""} onChange={(e) => setEditForm({ ...editForm, event_category: e.target.value })}>
-                    <option value="">Wybierz kategorię wydarzenia</option>
+                    <option value="">{t("selectEventCategory")}</option>
                     {EVENT_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>)}
                   </select>
-                  <DatePicker value={editForm.due_date || ""} onChange={(due_date) => setEditForm({ ...editForm, due_date })} />
+                  <DatePicker value={editForm.due_date || ""} onChange={(due_date) => setEditForm({ ...editForm, due_date })} label={t("dueDate")} />
                 </div>
               )}
               <div className="edit-row-inline">
                 <label className="important-toggle">
                   <input type="checkbox" checked={!!editForm.important} onChange={(e) => setEditForm({ ...editForm, important: e.target.checked, reminder_offset_days: e.target.checked && editForm.reminder_offset_days === "" ? "7" : editForm.reminder_offset_days })} />
-                  <span>Ważne</span>
+                  <span>{t("importantLabel")}</span>
                 </label>
                 <select value={editForm.reminder_offset_days ?? ""} onChange={(e) => setEditForm({ ...editForm, reminder_offset_days: e.target.value })}>
                   {getReminderOptions().map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
               <div className="edit-row-inline">
-                <button type="button" className="save-mini" onClick={() => saveEdit(task)} disabled={loadingTaskIds.has(task.id)}>{loadingTaskIds.has(task.id) ? "⏳" : "✅ Zapisz"}</button>
-                <button type="button" className="cancel-mini" onClick={cancelEdit}>❌ Anuluj</button>
+                <button type="button" className="save-mini" onClick={() => saveEdit(task)} disabled={loadingTaskIds.has(task.id)}>{loadingTaskIds.has(task.id) ? "⏳" : `✅ ${t("save")}`}</button>
+                <button type="button" className="cancel-mini" onClick={cancelEdit}>❌ {t("cancel")}</button>
               </div>
             </div>
           ) : (
@@ -987,23 +1009,23 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
                 {task.description && <p className={task.completed ? "done-desc" : ""}>{task.description}</p>}
                 <div className="task-meta">
                   {isEvent && <span className="badge event-type">{getEventCategoryLabel(task.event_category)}</span>}
-                  {!isEvent && <span className={`badge ${task.difficulty}`}>{task.difficulty === "easy" ? "Łatwe" : task.difficulty === "medium" ? "Średnie" : "Trudne"}</span>}
+                  {!isEvent && <span className={`badge ${task.difficulty}`}>{task.difficulty === "easy" ? t("difficultyEasy") : task.difficulty === "medium" ? t("difficultyMedium") : t("difficultyHard")}</span>}
                   {!isVirtual && !isEvent && <span className="badge category">{getCategoryEmoji(task.category)} {task.category}</span>}
                   {!isEvent && !isVirtual && <span className="badge exp">{task.exp_awarded ? `✓ +${task.exp_awarded_amount || EXP_MAP[task.difficulty]} EXP` : `+${task.exp_preview ?? getExpPreview(task.difficulty, task.due_date).amount} EXP`}</span>}
                   {task.exp_awarded && task.exp_timing && !isVirtual && (() => { const info = getExpTimingLabels()[task.exp_timing]; return info ? <span className={`badge timing ${info.className}`}>{info.text}</span> : null; })()}
                   {!task.exp_awarded && !isEvent && !isVirtual && (() => { const timing = task.exp_timing_preview ?? getExpPreview(task.difficulty, task.due_date).timing; const info = getExpTimingLabels()[timing]; return info ? <span className={`badge timing ${info.className}`}>{info.text}</span> : null; })()}
                   {task.reminder_offset_days !== null && task.reminder_offset_days !== undefined && !isVirtual && <span className="badge reminder">{getReminderLabel(task.reminder_offset_days)}</span>}
-                  {isEvent && task.recurring_pattern && !isVirtual && <span className="badge recurring">{task.recurring_pattern === "yearly" ? "🔄 Co rok" : task.recurring_pattern === "monthly" ? "🔄 Co miesiąc" : "🔄 Co tydzień"}</span>}
-                  {checkState.showUncheckBadge && <span className="badge uncheck-badge">↩️ Można odznaczyć (24h)</span>}
-                  {task.completed && checkState.disabled && <span className="badge locked-badge">🔒 Zablokowane</span>}
+                  {isEvent && task.recurring_pattern && !isVirtual && <span className="badge recurring">{task.recurring_pattern === "yearly" ? t("everyYear") : task.recurring_pattern === "monthly" ? t("everyMonth") : t("everyWeek")}</span>}
+                  {checkState.showUncheckBadge && <span className="badge uncheck-badge">{t("canUncheckBadge")}</span>}
+                  {task.completed && checkState.disabled && <span className="badge locked-badge">{t("lockedBadge")}</span>}
                 </div>
               </div>
               {!isVirtual && (
               <div className="task-actions">
                 {!task.completed && (
-                  <button className="icon-btn" onClick={() => startEditItem(task)} disabled={loadingTaskIds.has(task.id)}>✏️</button>
+                  <button className="icon-btn" onClick={() => startEditItem(task)} disabled={loadingTaskIds.has(task.id)} title={t("edit")}>✏️</button>
                 )}
-                <button className="icon-btn" onClick={() => setCopyModal({ taskId: task.id, targetDate: toDateStr(new Date()) })} title="Kopiuj">📋</button>
+                <button className="icon-btn" onClick={() => setCopyModal({ taskId: task.id, targetDate: toDateStr(new Date()) })} title={t("copy")}>📋</button>
                 <button className="icon-btn delete" onClick={() => onDelete(task)} disabled={deletingTaskIds.has(task.id)} title="Usuń">{deletingTaskIds.has(task.id) ? "⏳" : "🗑️"}</button>
               </div>
               )}
@@ -1035,6 +1057,25 @@ function Profile({
   const [newUsername, setNewUsername] = useState(user.username || "Gracz");
   const unlocked = achievements?.unlocked ?? [];
   const nextAch = achievements?.next;
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    if (!showAchievements) return undefined;
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setShowAchievements(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setShowAchievements(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showAchievements]);
 
   const submitRename = async () => {
     const clean = newUsername.trim();
@@ -1044,13 +1085,34 @@ function Profile({
   };
 
   return (
-    <div className="profile-dropdown">
-      <div className="profile-trigger" onClick={() => setShowAchievements(!showAchievements)}>
-        <div className="avatar-small">{(user.username || "G")[0].toUpperCase()}</div><span>{user.username}</span><span>▼</span>
-      </div>
+    <div className="profile-dropdown" ref={dropdownRef}>
+      <button
+        type="button"
+        className="profile-trigger"
+        onClick={() => setShowAchievements(!showAchievements)}
+        aria-expanded={showAchievements}
+      >
+        <div className="avatar-small">{(user.username || "G")[0].toUpperCase()}</div>
+        <span>{user.username}</span>
+        <span className="profile-trigger-chevron" aria-hidden="true"><ChevronDown size={14} /></span>
+      </button>
       {showAchievements && (
-        <div className="profile-menu">
-          <div className="profile-info-dropdown"><p><strong>{user.username}</strong></p><p>{t("level")} {user.level} - {user.title}</p><p>{user.exp} {t("exp")} | 🔥 {user.streak} {t("streakDays")}</p><p className="muted" style={{ fontSize: "0.8rem" }}>💾 Tryb lokalny offline (SQLite)</p></div>
+        <div className="profile-menu" role="dialog" aria-label="Menu profilu">
+          <div className="profile-info-dropdown">
+            <button
+              type="button"
+              className="profile-menu-close"
+              onClick={() => setShowAchievements(false)}
+              aria-label={t("close")}
+              title={t("close")}
+            >
+              <CloseIcon size={14} />
+            </button>
+            <p className="profile-menu-name"><strong>{user.username}</strong></p>
+            <p className="profile-menu-meta">{t("level")} {user.level} — {user.title}</p>
+            <p className="profile-menu-meta">{user.exp} {t("exp")} · 🔥 {user.streak} {t("streakDays")}</p>
+            <p className="profile-menu-offline">{t("localOfflineHint")}</p>
+          </div>
           
           {/* Sekcja powiadomień lokalnych */}
           <div className="profile-notifications-block">
@@ -1067,11 +1129,11 @@ function Profile({
             </button>
             {!notificationsUnsupported && (
               <p className="profile-notifications-hint">
-                Powiadomienia działają lokalnie, gdy aplikacja jest otwarta w przeglądarce.
+                {t("notificationsLocalHint")}
               </p>
             )}
             {notificationsUnsupported && (
-              <p className="profile-notifications-hint">Ta przeglądarka nie obsługuje powiadomień.</p>
+              <p className="profile-notifications-hint">{t("notificationsUnsupported")}</p>
             )}
           </div>
           
@@ -1086,39 +1148,39 @@ function Profile({
               {/* Następne osiągnięcie */}
               {nextAch && (<div className="next-achievement"><h4>{t("nextAchievement")}</h4><div className="achievement-item next"><span>{nextAch.icon}</span><div><strong>{nextAch.title}</strong><p>{nextAch.description}</p><p className="ach-progress">{t("achievementProgress")}: {nextAch.progress}</p></div></div></div>)}
               {/* Lista odblokowanych osiągnięć */}
-              <div className="achievements-list"><h4>{t("achievementUnlocked")} ({unlocked.length})</h4>{unlocked.length === 0 && <p className="muted">Jeszcze brak - pierwszy quest czeka!</p>}{unlocked.map(ach => (<div key={ach.slug || ach.title} className="achievement-item"><span>{ach.icon}</span><div><strong>{ach.title}</strong><p>{ach.description}</p></div></div>))}</div>
+              <div className="achievements-list"><h4>{t("achievementUnlocked")} ({unlocked.length})</h4>{unlocked.length === 0 && <p className="muted">{t("noAchievementsYet")}</p>}{unlocked.map(ach => (<div key={ach.slug || ach.title} className="achievement-item"><span>{ach.icon}</span><div><strong>{ach.title}</strong><p>{ach.description}</p></div></div>))}</div>
               {/* Lista znajdziek */}
-              <div className="rare-drops-list"><h4>{t("rareDropsTitle")} ({rareDrops?.total_items || 0})</h4>{(!rareDrops?.items || rareDrops.items.length === 0) && <p className="muted">Jeszcze brak znajdziek - codziennie masz szansę!</p>}{rareDrops?.items?.map(drop => (<div key={drop.slug} className="rare-drop-item"><span className={`rare-drop-${drop.rarity}`}>{drop.icon}</span><div><strong>{drop.name}</strong><p>{drop.description}</p><p className="rare-drop-count">• {t(`rarity${drop.rarity.charAt(0).toUpperCase() + drop.rarity.slice(1)}`)}</p></div></div>))}</div>
+              <div className="rare-drops-list"><h4>{t("rareDropsTitle")} ({rareDrops?.total_items || 0})</h4>{(!rareDrops?.items || rareDrops.items.length === 0) && <p className="muted">{t("noDropsYet")}</p>}{rareDrops?.items?.map(drop => (<div key={drop.slug} className="rare-drop-item"><span className={`rare-drop-${drop.rarity}`}>{drop.icon}</span><div><strong>{drop.name}</strong><p>{drop.description}</p><p className="rare-drop-count">• {t(`rarity${drop.rarity.charAt(0).toUpperCase() + drop.rarity.slice(1)}`)}</p></div></div>))}</div>
             </>
           ) : (
-            <div className="history-list"><h4>{t("historyLootTitle")}</h4>{(!history || history.length === 0) && <p className="muted">Historia pojawi się po zdobyciu nagród.</p>}{history?.map(entry => (<div key={entry.id} className="history-item"><span><strong>{formatHistoryDate(entry.occurred_at)}</strong> - {entry.message}</span></div>))}</div>
+            <div className="history-list"><h4>{t("historyLootTitle")}</h4>{(!history || history.length === 0) && <p className="muted">{t("noHistoryYet")}</p>}{history?.map(entry => (<div key={entry.id} className="history-item"><span><strong>{formatHistoryDate(entry.occurred_at)}</strong> - {entry.message}</span></div>))}</div>
           )}
 
           {/* Narzędzia lokalne */}
-          <button type="button" onClick={onDownloadBackup} className="admin-btn">💾 Pobierz kopię bazy (.db)</button>
+          <button type="button" onClick={onDownloadBackup} className="admin-btn">{t("downloadBackupBtn")}</button>
           <button type="button" onClick={() => { setNewUsername(user.username || "Gracz"); setRenameMode(!renameMode); }} className="change-password-btn">
-            ✏️ Zmień nazwę profilu
+            {t("renameProfileBtn")}
           </button>
 
           {renameMode && (
             <div className="change-password-form">
               <input
                 type="text"
-                placeholder="Nazwa profilu"
+                placeholder={t("profileNamePlaceholder")}
                 value={newUsername}
                 onChange={(e) => setNewUsername(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && submitRename()}
               />
               <button type="button" className="change-password-confirm" onClick={submitRename}>
-                Zapisz nazwę
+                {t("saveNameBtn")}
               </button>
               <button type="button" className="change-password-cancel" onClick={() => setRenameMode(false)}>
-                Anuluj
+                {t("cancel")}
               </button>
             </div>
           )}
 
-          <button type="button" className="delete-account-btn" onClick={onResetProgress}>🔄 Resetuj postęp lokalny</button>
+          <button type="button" className="delete-account-btn" onClick={onResetProgress}>{t("resetProgressBtn")}</button>
         </div>
       )}
     </div>
@@ -1143,6 +1205,16 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showAddTask, setShowAddTask] = useState(false);
   const [mainTab, setMainTab] = useState(readMainTab);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      writeSidebarCollapsed(next);
+      return next;
+    });
+  };
   
   // Formularz dodawania zadania
   const [title, setTitle] = useState("");
@@ -1171,6 +1243,8 @@ export default function App() {
   // Dane z innych modułów
   const [scheduleEntries, setScheduleEntries] = useState([]);
   const [shoppingItems, setShoppingItems] = useState([]);
+  const [recipes, setRecipes] = useState([]);
+  const [notes, setNotes] = useState([]);
   const [workEntries, setWorkEntries] = useState([]);
   const [workSummary, setWorkSummary] = useState(null);
   const [freeDays, setFreeDays] = useState([]);
@@ -1313,11 +1387,13 @@ export default function App() {
 
       setTimeout(async () => {
         try {
-          const [chRes, achRes, scheduleRes, shoppingRes, workRes, freeDaysRes, recurringRes, historyRes, rareDropsRes] = await Promise.all([
+          const [chRes, achRes, scheduleRes, shoppingRes, recipesRes, notesRes, workRes, freeDaysRes, recurringRes, historyRes, rareDropsRes] = await Promise.all([
             axios.get(`${API}/challenges`, { headers: noCacheHeaders }).catch(() => null),
             axios.get(`${API}/achievements`, { headers: noCacheHeaders }).catch(() => null),
             axios.get(`${API}/schedule`, { headers: noCacheHeaders }).catch(() => ({ data: [] })),
             axios.get(`${API}/shopping`, { headers: noCacheHeaders }).catch(() => ({ data: [] })),
+            axios.get(`${API}/recipes`, { headers: noCacheHeaders }).catch(() => ({ data: [] })),
+            axios.get(`${API}/notes`, { headers: noCacheHeaders }).catch(() => ({ data: [] })),
             axios.get(`${API}/work`, { headers: noCacheHeaders }).catch(() => ({ data: [] })),
             axios.get(`${API}/free-days`, { headers: noCacheHeaders }).catch(() => ({ data: [] })),
             axios.get(`${API}/recurring-events`, { headers: noCacheHeaders }).catch(() => ({ data: [] })),
@@ -1329,6 +1405,8 @@ export default function App() {
           if (achRes) setAchievements(achRes.data);
           setScheduleEntries(Array.isArray(scheduleRes?.data) ? scheduleRes.data : []);
           setShoppingItems(Array.isArray(shoppingRes?.data) ? shoppingRes.data : []);
+          setRecipes(Array.isArray(recipesRes?.data) ? recipesRes.data : []);
+          setNotes(Array.isArray(notesRes?.data) ? notesRes.data : []);
           setWorkEntries(Array.isArray(workRes?.data) ? workRes.data : []);
           setFreeDays(Array.isArray(freeDaysRes?.data) ? freeDaysRes.data : []);
           setRecurringEvents(Array.isArray(recurringRes?.data) ? recurringRes.data : []);
@@ -1336,8 +1414,16 @@ export default function App() {
           if (rareDropsRes?.data) setRareDrops(rareDropsRes.data);
 
           try {
+            let addedAny = false;
             for (let year = 2020; year <= 2030; year++) {
-              await axios.post(`${API}/free-days/generate/${year}`, {}, { headers: noCacheHeaders });
+              const genRes = await axios.post(`${API}/free-days/generate/${year}`, {}, { headers: noCacheHeaders });
+              if ((genRes?.data?.added_count || 0) > 0) addedAny = true;
+            }
+            if (addedAny) {
+              const refreshedFreeDays = await axios.get(`${API}/free-days`, { headers: noCacheHeaders }).catch(() => null);
+              if (refreshedFreeDays) {
+                setFreeDays(Array.isArray(refreshedFreeDays.data) ? refreshedFreeDays.data : []);
+              }
             }
           } catch (err) {}
         } catch (err) {}
@@ -1721,38 +1807,69 @@ export default function App() {
   const { t } = useLanguage();
 
   // Jeśli brak danych użytkownika - pokaż spinner
-  if (!user) return <div className="app"><LoadingSpinner label={t("loading")} /></div>;
+  if (!user) return <div className="app-loading-screen"><LoadingSpinner label={t("loading")} /></div>;
 
   // Oblicz postęp gracza
   const { progress } = getGamificationFromExp(user.exp, levelsMeta, levelThresholds);
+  const activeTabMeta = TABS.find((tab) => tab.id === mainTab) || TABS[0];
 
   return (
-    <div className="app">
-      {/* Nagłówek */}
-      <div className="header">
-        <h1>⚔️ QuestDo <span style={{ fontSize: "0.75rem", opacity: 0.7, fontWeight: 500 }}>Offline</span></h1>
-        <div className="header-right">
-          <LanguageSwitcher />
-          <Profile
-            user={user}
-            onRenameProfile={renameProfile}
-            onDownloadBackup={downloadDatabaseBackup}
-            onResetProgress={resetProgress}
-            achievements={achievements}
-            rareDrops={rareDrops}
-            history={history}
-            notificationsEnabled={notificationsEnabled}
-            notificationsUnsupported={notificationsUnsupported}
-            onToggleNotifications={toggleNotifications}
-          />
-        </div>
-      </div>
-      
-      {/* Podsumowanie gracza */}
-      <PlayerSummary user={user} progress={progress} />
-      
-      {/* Nawigacja zakładek */}
-      <AppTabs activeTab={mainTab} onTabChange={setMainTab} />
+    <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+      {/* Zwijana nawigacja boczna */}
+      <AppTabs
+        activeTab={mainTab}
+        onTabChange={setMainTab}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebar}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        user={user}
+        progress={progress}
+      />
+
+      {/* Główny obszar roboczy */}
+      <div className="app-main">
+        {/* Ujednolicony górny pasek */}
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="topbar-menu-btn"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Otwórz menu nawigacji"
+            >
+              <MenuIcon size={20} />
+            </button>
+            <h1 className="topbar-title">
+              <span aria-hidden="true">{activeTabMeta.icon}</span>
+              <span>{t(activeTabMeta.labelKey)}</span>
+            </h1>
+            <div className="topbar-stats-pill" title={`${user.exp} ${t("exp")} • ${user.title}`}>
+              <span>{t("level")} {user.level}</span>
+              <span className="topbar-stats-dot">•</span>
+              <span>🔥 {user.streak}</span>
+            </div>
+          </div>
+
+          <div className="topbar-right">
+            <LanguageSwitcher />
+            <Profile
+              user={user}
+              onRenameProfile={renameProfile}
+              onDownloadBackup={downloadDatabaseBackup}
+              onResetProgress={resetProgress}
+              achievements={achievements}
+              rareDrops={rareDrops}
+              history={history}
+              notificationsEnabled={notificationsEnabled}
+              notificationsUnsupported={notificationsUnsupported}
+              onToggleNotifications={toggleNotifications}
+            />
+          </div>
+        </header>
+
+        {/* Treść aktywnej zakładki */}
+        <main className="main-content">
 
       {/* Zawartość zakładki "Questy" */}
       {mainTab === "tasks" && (
@@ -1788,28 +1905,28 @@ export default function App() {
           
           {/* Formularz dodawania zadania */}
           {!showAddTask ? (
-            <button className="add-task-btn" onClick={() => setShowAddTask(true)}>+ Dodaj zadanie</button>
+            <button className="add-task-btn" onClick={() => setShowAddTask(true)}>{t("addTaskBtn")}</button>
           ) : (
             <div className="add-task">
-              <h3>+ Nowy Quest na {taskDate}</h3>
-              <input placeholder="Nazwa zadania..." value={title} onChange={(e) => setTitle(e.target.value)} />
-              <textarea placeholder="Opis..." value={desc} onChange={(e) => setDesc(e.target.value)} />
+              <h3>+ {t("newQuestFor")} {taskDate}</h3>
+              <input placeholder={t("taskTitlePlaceholder")} value={title} onChange={(e) => setTitle(e.target.value)} />
+              <textarea placeholder={t("taskDescPlaceholder")} value={desc} onChange={(e) => setDesc(e.target.value)} />
               
               <div className="add-task-meta">
                 <select value={taskType} onChange={(e) => setTaskType(e.target.value)}>
-                  <option value="quest">⚔️ Quest (do wykonania)</option>
-                  <option value="event">📅 Wydarzenie (urodziny, notatka)</option>
+                  <option value="quest">{t("questTypeQuest")}</option>
+                  <option value="event">{t("questTypeEvent")}</option>
                 </select>
                 {taskType === "quest" && (
                   <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
-                    <option value="easy">⚔️ Łatwe (+10 EXP)</option>
-                    <option value="medium">🗡️ Średnie (+25 EXP)</option>
-                    <option value="hard">💀 Trudne (+50 EXP)</option>
+                    <option value="easy">⚔️ {t("difficultyEasy")} (+10 EXP)</option>
+                    <option value="medium">🗡️ {t("difficultyMedium")} (+25 EXP)</option>
+                    <option value="hard">💀 {t("difficultyHard")} (+50 EXP)</option>
                   </select>
                 )}
                 {taskType === "event" && (
                   <select value={eventCategory} onChange={(e) => setEventCategory(e.target.value)}>
-                    <option value="">Wybierz kategorię wydarzenia</option>
+                    <option value="">{t("selectEventCategory")}</option>
                     {EVENT_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>)}
                   </select>
                 )}
@@ -1818,13 +1935,13 @@ export default function App() {
                     {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.emoji} {c.value}</option>)}
                   </select>
                 )}
-                <DatePicker value={taskDate} onChange={setTaskDate} label="Termin" />
+                <DatePicker value={taskDate} onChange={setTaskDate} label={t("dueDate")} />
               </div>
               
               <div className="task-options-row">
                 <label className="important-toggle">
                   <input type="checkbox" checked={important} onChange={(e) => { setImportant(e.target.checked); if (e.target.checked && reminderOffset === "") setReminderOffset("7"); }} />
-                  <span>Ważne</span>
+                  <span>{t("importantLabel")}</span>
                 </label>
                 <select value={reminderOffset} onChange={(e) => setReminderOffset(e.target.value)}>
                   {getReminderOptions().map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -1832,12 +1949,12 @@ export default function App() {
               </div>
               
               {/* Podgląd EXP */}
-              {taskType === "quest" && (() => { const p = getExpPreview(difficulty, taskDate); const info = getExpTimingLabels()[p.timing]; return <p className="exp-preview-hint">Ukończ dziś: <strong>+{p.amount} EXP</strong> ({info.text})</p>; })()}
-              {taskType === "event" && <p className="exp-preview-hint">📅 Wydarzenie kalendarzowe - bez EXP, tylko informacja</p>}
+              {taskType === "quest" && (() => { const p = getExpPreview(difficulty, taskDate); const info = getExpTimingLabels()[p.timing]; return <p className="exp-preview-hint">{t("finishTodayLabel")}: <strong>+{p.amount} EXP</strong> ({info.text})</p>; })()}
+              {taskType === "event" && <p className="exp-preview-hint">{t("eventNoExpHint")}</p>}
               
               <div className="row">
-                <button onClick={addTask} disabled={isAddingTask}>{isAddingTask ? "⏳ Dodawanie..." : taskType === "quest" ? "Dodaj Quest" : "Dodaj Wydarzenie"}</button>
-                <button onClick={() => setShowAddTask(false)} className="cancel-btn">Anuluj</button>
+                <button onClick={addTask} disabled={isAddingTask}>{isAddingTask ? t("addingBtn") : taskType === "quest" ? t("addQuestBtn") : t("addEventBtn")}</button>
+                <button onClick={() => setShowAddTask(false)} className="cancel-btn">{t("cancel")}</button>
               </div>
             </div>
           )}
@@ -1880,9 +1997,34 @@ export default function App() {
           headers={headers}
           items={shoppingItems}
           setItems={setShoppingItems}
+          recipes={recipes}
           onUserUpdate={updateUserFromModule}
           onToast={showToast}
           enqueueRequest={enqueueRequest}
+        />
+      )}
+
+      {/* Zawartość zakładki "Przepisy" */}
+      {mainTab === "recipes" && (
+        <RecipesPanel
+          api={API}
+          headers={headers}
+          recipes={recipes}
+          setRecipes={setRecipes}
+          onShoppingItemsChange={setShoppingItems}
+          onToast={showToast}
+          enqueueRequest={enqueueRequest}
+        />
+      )}
+
+      {/* Zawartość zakładki "Notatki" */}
+      {mainTab === "notes" && (
+        <NotesPanel
+          api={API}
+          headers={headers}
+          notes={notes}
+          setNotes={setNotes}
+          onToast={showToast}
         />
       )}
 
@@ -1912,8 +2054,18 @@ export default function App() {
           api={API}
           headers={headers}
           onToast={showToast}
+          user={user}
+          onRenameProfile={renameProfile}
+          onDownloadBackup={downloadDatabaseBackup}
+          onResetProgress={resetProgress}
+          notificationsEnabled={notificationsEnabled}
+          notificationsUnsupported={notificationsUnsupported}
+          onToggleNotifications={toggleNotifications}
         />
       )}
+
+        </main>
+      </div>
 
       {/* Toasty (komunikaty) */}
       {toasts.length > 0 && <Toast toasts={toasts} />}

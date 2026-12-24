@@ -7,6 +7,7 @@ import DatePicker from "./DatePicker";
 import FreeDayManager from "./FreeDayManager";
 import { toVirtualRecurringTasks } from "./recurringHelpers";
 import { useLanguage } from "./i18n.jsx";
+import { getLocale, translateHolidayName } from "./i18nHelpers";
 
 // Kategorie eventów
 const EVENT_CATEGORIES = [
@@ -47,7 +48,8 @@ export default function SchedulePanel({
   setFreeDays,
   recurringEvents = [],
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = getLocale(language);
 
   // Stany formularza
   const [title, setTitle] = useState("");
@@ -379,7 +381,7 @@ export default function SchedulePanel({
             {item.is_recurring && <span className="badge category">🔁 {getWeekdaysLong()[item.day_of_week]}</span>}
             {item.location && <span className="badge category">📍 {item.location}</span>}
             {item.lecturer && <span className="badge category">👤 {item.lecturer}</span>}
-            {item.completed && <span className="badge exp">✅ Ukończone</span>}
+            {item.completed && <span className="badge exp">✅ {t("completed")}</span>}
           </div>
         )}
         onItemDelete={deleteEntry}
@@ -407,13 +409,13 @@ export default function SchedulePanel({
       <div className="day-tasks-panel">
         <div className="tasks-header">
           <h3>
-            Zajęcia - {new Date(`${selectedStr}T12:00:00`).toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" })}
+            {t("scheduleTitle")} — {new Date(`${selectedStr}T12:00:00`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}
             {(() => {
               const freeDay = freeDays.find(fd => fd.date === selectedStr);
-              const holidayName = freeDay?.notes || null;
+              const holidayName = translateHolidayName(freeDay?.notes, language);
               return holidayName && (
-                <span style={{ fontWeight: 'normal', color: '#aaa' }}>
-                  {' '}- <strong style={{ color: '#ff8906' }}>{holidayName}</strong>
+                <span className="tasks-holiday-note">
+                  {' '}· <strong>{holidayName}</strong>
                 </span>
               );
             })()}
@@ -425,7 +427,7 @@ export default function SchedulePanel({
           </div>
         </div>
 
-        {sortedDayEntries.length === 0 && <p className="empty">Brak zajęć w tym dniu.</p>}
+        {sortedDayEntries.length === 0 && <p className="empty">{t("scheduleEmptyList")}</p>}
 
         {sortedDayEntries.map((entry) => {
           const editing = editingId === entry.id;
@@ -451,12 +453,12 @@ export default function SchedulePanel({
               {editing ? (
                 // Tryb edycji
                 <div className="edit-mode">
-                  <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Nazwa zajęć" />
-                  <input value={editLocation} onChange={(e) => setEditLocation(e.target.value)} placeholder="Sala / budynek" />
-                  <input value={editLecturer} onChange={(e) => setEditLecturer(e.target.value)} placeholder="Prowadzący" />
+                  <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder={t("scheduleNamePlaceholder")} />
+                  <input value={editLocation} onChange={(e) => setEditLocation(e.target.value)} placeholder={t("scheduleRoomPlaceholder")} />
+                  <input value={editLecturer} onChange={(e) => setEditLecturer(e.target.value)} placeholder={t("scheduleTeacherPlaceholder")} />
                   <div className="add-task-meta">
-                    <TimePicker value={editStartTime} onChange={setEditStartTime} label="Od:" />
-                    <TimePicker value={editEndTime} onChange={setEditEndTime} label="Do:" />
+                    <TimePicker value={editStartTime} onChange={setEditStartTime} label={`${t("scheduleStart")}:`} />
+                    <TimePicker value={editEndTime} onChange={setEditEndTime} label={`${t("scheduleEnd")}:`} />
                   </div>
                   <button type="button" className="save-mini" onClick={saveEdit}>✓</button>
                   <button type="button" className="cancel-mini" onClick={cancelEdit}>✗</button>
@@ -475,8 +477,8 @@ export default function SchedulePanel({
                     </div>
                   </div>
                   <div className="task-actions">
-                    <button type="button" className="icon-btn" onClick={() => startEdit(entry)} title="Edytuj">✏️</button>
-                    <button type="button" className="icon-btn" onClick={() => setCopyModal({ entryId: entry.id, targetDate: toDateStr(new Date()) })} title="Kopiuj">📋</button>
+                    <button type="button" className="icon-btn" onClick={() => startEdit(entry)} title={t("edit")}>✏️</button>
+                    <button type="button" className="icon-btn" onClick={() => setCopyModal({ entryId: entry.id, targetDate: toDateStr(new Date()) })} title={t("copy")}>📋</button>
                     <button type="button" className="icon-btn delete" onClick={() => deleteEntry(entry)}>🗑️</button>
                   </div>
                 </>
@@ -501,7 +503,7 @@ export default function SchedulePanel({
             }}
           />
           <div className="row">
-            <button type="button" className="cancel-btn" onClick={() => setShowImport(false)}>Anuluj</button>
+            <button type="button" className="cancel-btn" onClick={() => setShowImport(false)}>{t("cancel")}</button>
           </div>
         </div>
       )}
@@ -509,31 +511,31 @@ export default function SchedulePanel({
       {/* Modal kopiowania */}
       {copyModal && (
         <div className="add-task">
-          <h3>📋 Kopiuj zajęcia</h3>
-          <DatePicker value={copyModal.targetDate} onChange={(date) => setCopyModal({ ...copyModal, targetDate: date })} label="Data docelowa" />
+          <h3>📋 {t("copy")}</h3>
+          <DatePicker value={copyModal.targetDate} onChange={(date) => setCopyModal({ ...copyModal, targetDate: date })} label={t("targetDate")} />
           <div className="row">
-            <button type="button" className="add-task-btn" onClick={() => copySchedule(copyModal.entryId, copyModal.targetDate)}>Kopiuj</button>
-            <button type="button" className="cancel-btn" onClick={() => setCopyModal(null)}>Anuluj</button>
+            <button type="button" className="add-task-btn" onClick={() => copySchedule(copyModal.entryId, copyModal.targetDate)}>{t("copy")}</button>
+            <button type="button" className="cancel-btn" onClick={() => setCopyModal(null)}>{t("cancel")}</button>
           </div>
         </div>
       )}
 
       {/* Formularz dodawania */}
       {!showAdd ? (
-        <button type="button" className="add-task-btn" onClick={() => setShowAdd(true)}>+ Dodaj zajęcia</button>
+        <button type="button" className="add-task-btn" onClick={() => setShowAdd(true)}>+ {t("addToSchedule")}</button>
       ) : (
         <div className="add-task">
-          <h3>+ Nowe zajęcia</h3>
-          <input placeholder="Nazwa przedmiotu / zajęć" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <input placeholder="Sala / budynek (opcjonalnie)" value={location} onChange={(e) => setLocation(e.target.value)} />
-          <input placeholder="Prowadzący (opcjonalnie)" value={lecturer} onChange={(e) => setLecturer(e.target.value)} />
+          <h3>{t("scheduleAddTitle")}</h3>
+          <input placeholder={t("scheduleNamePlaceholder")} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input placeholder={t("scheduleRoomPlaceholder")} value={location} onChange={(e) => setLocation(e.target.value)} />
+          <input placeholder={t("scheduleTeacherPlaceholder")} value={lecturer} onChange={(e) => setLecturer(e.target.value)} />
           <div className="add-task-meta">
-            <TimePicker value={startTime} onChange={setStartTime} label="Od:" />
-            <TimePicker value={endTime} onChange={setEndTime} label="Do:" />
+            <TimePicker value={startTime} onChange={setStartTime} label={`${t("scheduleStart")}:`} />
+            <TimePicker value={endTime} onChange={setEndTime} label={`${t("scheduleEnd")}:`} />
           </div>
           <label className="important-toggle">
             <input type="checkbox" checked={isRecurring} onChange={(e) => setIsRecurring(e.target.checked)} />
-            <span>Cykliczne (co tydzień)</span>
+            <span>{t("tabRecurring")} ({t("everyWeek")})</span>
           </label>
           {isRecurring ? (
             <>
@@ -542,11 +544,11 @@ export default function SchedulePanel({
                   <option key={day} value={idx}>{day}</option>
                 ))}
               </select>
-              <DatePicker value={startDate} onChange={setStartDate} label="Data rozpoczęcia" />
-              <DatePicker value={endDate} onChange={setEndDate} label="Data zakończenia (opcjonalnie)" />
+              <DatePicker value={startDate} onChange={setStartDate} label={t("recurringStartDate")} />
+              <DatePicker value={endDate} onChange={setEndDate} label={t("recurringEndDate")} />
             </>
           ) : (
-            <DatePicker value={manualEntryDate} onChange={setManualEntryDate} label="Data" />
+            <DatePicker value={manualEntryDate} onChange={setManualEntryDate} label={t("dueDate")} />
           )}
           <div className="row">
             <button type="button" className="add-task-btn" onClick={addEntry}>{t("addToSchedule")}</button>

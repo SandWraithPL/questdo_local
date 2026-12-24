@@ -1,6 +1,8 @@
 // Wspólny komponent kalendarza - używany w planie, zarobkach i innych modułach
 import { useState } from "react";
 import { useLanguage, t as globalT } from "./i18n.jsx";
+import { getLocale, translateHolidayName } from "./i18nHelpers";
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from "./Icons";
 
 // Nazwy dni tygodnia (skrócone i pełne) - funkcje aby były dynamiczne
 const getWeekdays = () => [globalT("mon"), globalT("tue"), globalT("wed"), globalT("thu"), globalT("fri"), globalT("sat"), globalT("sun")];
@@ -96,7 +98,8 @@ export default function SharedCalendar({
   recurringEvents = [],
   freeDayManager,
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = getLocale(language);
 
   // Stan kursora (aktualnie wyświetlany miesiąc/tydzień)
   const [cursor, setCursor] = useState(() => (selectedDate instanceof Date ? selectedDate : new Date()));
@@ -249,7 +252,7 @@ export default function SharedCalendar({
                 <span>{getItemLabel(item)}</span>
               </div>
             ))}
-            {dayItems.length > 4 && <span className="week-more">+{dayItems.length - 4} więcej</span>}
+            {dayItems.length > 4 && <span className="week-more">+{dayItems.length - 4} {t("moreItems")}</span>}
           </div>
         </button>
       );
@@ -262,21 +265,21 @@ export default function SharedCalendar({
     const dayItems = getItemsForDate(selectedStr);
     const freeDayType = getFreeDayType(selectedStr);
     const freeDay = freeDays.find(fd => fd.date === selectedStr);
-    const holidayName = freeDay?.notes || null;
+    const holidayName = translateHolidayName(freeDay?.notes, language);
     const recurringCategories = getRecurringCategoriesForDate(recurringEvents, selectedStr);
 
     return (
       <div className="day-view">
         <h3>
-          {selectedDateObj.toLocaleDateString("pl-PL", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+          {selectedDateObj.toLocaleDateString(locale, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
           {holidayName && (
-            <span style={{ fontWeight: 'normal', color: '#aaa' }}>
-              {' '}- <strong style={{ color: '#ff8906' }}>{holidayName}</strong>
+            <span className="tasks-holiday-note">
+              {' '}· <strong>{holidayName}</strong>
             </span>
           )}
-          {freeDayType === "holiday" && !holidayName && <span className="day-free-indicator"> 🎉 Święto</span>}
-          {freeDayType === "deans_day" && <span className="day-free-indicator"> 🎓 Dzień dziekański</span>}
-          {freeDayType === "rector_day" && <span className="day-free-indicator"> 🏛️ Dzień rektorski</span>}
+          {freeDayType === "holiday" && !holidayName && <span className="day-free-indicator"> 🎉 {t("holidayLabel")}</span>}
+          {freeDayType === "deans_day" && <span className="day-free-indicator"> 🎓 {t("deansDayLabel")}</span>}
+          {freeDayType === "rector_day" && <span className="day-free-indicator"> 🏛️ {t("rectorDayLabel")}</span>}
           {recurringCategories.length > 0 && (
             <span className="day-free-indicator">
               {recurringCategories.map((cat) => (
@@ -314,18 +317,18 @@ export default function SharedCalendar({
     start.setDate(selectedDateObj.getDate() - ((selectedDateObj.getDay() + 6) % 7));
     const end = new Date(start);
     end.setDate(start.getDate() + 6);
-    return `${start.toLocaleDateString("pl-PL", { day: "numeric", month: "short" })} - ${end.toLocaleDateString("pl-PL", { day: "numeric", month: "short" })}`;
+    return `${start.toLocaleDateString(locale, { day: "numeric", month: "short" })} - ${end.toLocaleDateString(locale, { day: "numeric", month: "short" })}`;
   })();
 
   const headerTitle = view === "month"
-    ? cursor.toLocaleDateString("pl-PL", { month: "long", year: "numeric" })
-    : view === "week" ? weekTitle : selectedDateObj.toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" });
+    ? cursor.toLocaleDateString(locale, { month: "long", year: "numeric" })
+    : view === "week" ? weekTitle : selectedDateObj.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
 
   const selectedDayStats = itemStats(selectedStr);
-  const selectedDayLabel = selectedDateObj.toLocaleDateString("pl-PL", { weekday: "short", day: "numeric", month: "short" });
+  const selectedDayLabel = selectedDateObj.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
   const selectedDayMeta = selectedDayStats.total > 0
     ? `${selectedDayStats.done}/${selectedDayStats.total} ${itemNoun}`
-    : `brak ${itemNoun}`;
+    : `${t("noneLabel")} ${itemNoun}`;
 
   return (
     <section className={`calendar-section ${collapsed ? "calendar-section--collapsed" : "calendar-section--expanded"}`}>
@@ -333,7 +336,7 @@ export default function SharedCalendar({
         <button type="button" className="calendar-section-toggle" onClick={toggleCollapsed} aria-expanded={!collapsed}>
           <span className="calendar-section-title">{sectionTitle}</span>
           <span className="calendar-section-meta">{selectedDayLabel} · {selectedDayMeta}</span>
-          <span className="calendar-section-chevron" aria-hidden="true">{collapsed ? "▼" : "▲"}</span>
+          <span className="calendar-section-chevron" aria-hidden="true">{collapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}</span>
         </button>
         {collapsed && (
           <button type="button" className="calendar-section-today" onClick={goToday}>{t("today")}</button>
@@ -343,17 +346,19 @@ export default function SharedCalendar({
         <div className="calendar-container">
           <div className="calendar-header">
             <div className="calendar-nav">
-              <button type="button" onClick={() => shift(-1)} aria-label="Poprzedni zakres">◀</button>
+              <button type="button" className="calendar-nav-btn" onClick={() => shift(-1)} aria-label={t("prevRange")}><ChevronLeft size={16} /></button>
               <h2>{headerTitle}</h2>
-              <button type="button" onClick={() => shift(1)} aria-label="Następny zakres">▶</button>
+              <button type="button" className="calendar-nav-btn" onClick={() => shift(1)} aria-label={t("nextRange")}><ChevronRight size={16} /></button>
             </div>
             <div className="view-buttons">
               <button type="button" onClick={() => setView("month")} className={view === "month" ? "active" : ""}>{t("monthView")}</button>
               <button type="button" onClick={() => setView("week")} className={view === "week" ? "active" : ""}>{t("weekView")}</button>
               <button type="button" onClick={() => setView("day")} className={view === "day" ? "active" : ""}>{t("dayView")}</button>
             </div>
-            {view === "month" && <button type="button" className="calendar-today" onClick={goToday}>{t("today")}</button>}
-            {freeDayManager}
+            <div className="calendar-header-actions">
+              {view === "month" && <button type="button" className="calendar-today" onClick={goToday}>{t("today")}</button>}
+              {freeDayManager}
+            </div>
           </div>
           <div className="calendar-grid">
             {view === "month" && (
