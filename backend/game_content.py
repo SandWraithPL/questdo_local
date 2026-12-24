@@ -28,7 +28,7 @@ LEVELS: list[tuple[int, int, str]] = [
 EXP_RULES = {
     "early_bonus": "+50%",
     "late_penalty": "-50%",
-    "hint": "Wcześniej +50% EXP · w terminie pełna nagroda · po terminie −50%",
+    "hint": "Wcześniej +50% EXP · w terminie pełna nagroda · po terminie -50%",
 }
 
 

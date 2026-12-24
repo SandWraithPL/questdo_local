@@ -1,8 +1,8 @@
-# ⚔️ QuestDo Local — lokalna wersja offline
+# ⚔️ QuestDo Local - lokalna wersja offline
 
 **💻 Tryb działania:** wyłącznie lokalnie (`http://127.0.0.1:8000`, bez internetu, konta i chmury)
 
-**QuestDo Local** to jednoosobowa, lokalna wersja offline aplikacji [QuestDo](https://github.com/SandWraithPL/questdo) — gamifikowanej listy zadań w stylu RPG. Ukończaj questy, zdobywaj EXP, odblokowuj osiągnięcia i zarządzaj codziennymi sprawami, przechowując wszystkie dane wyłącznie w lokalnym pliku bazy SQLite.
+**QuestDo Local** to jednoosobowa, lokalna wersja offline aplikacji [QuestDo](https://github.com/SandWraithPL/questdo) - gamifikowanej listy zadań w stylu RPG. Ukończaj questy, zdobywaj EXP, odblokowuj osiągnięcia i zarządzaj codziennymi sprawami, przechowując wszystkie dane wyłącznie w lokalnym pliku bazy SQLite.
 
 ## ✨ Funkcje
 
@@ -14,12 +14,12 @@
 - Dni wolne i automatyczne generowanie świąt dla wybranego roku
 
 ### 🎮 System gamifikacji
-- **EXP** — za każde ukończone zadanie (+50% za wcześniejsze ukończenie, −50% za spóźnienie)
-- **Poziomy** — 20 poziomów z unikalnymi tytułami (od *Kadet* do *Legenda*)
-- **Osiągnięcia** — 36 standardowych osiągnięć do odblokowania
-- **Daily questy** — 3 losowe wyzwania każdego dnia z puli 79, bonus +35 EXP za ukończenie wszystkich
-- **Rare Drops** — 13 przedmiotów do zebrania (Common, Rare, Epic, Legendary)
-- **Exclusive Achievements** — 14 specjalnych osiągnięć (np. *Dzień Mocy*, *Poranny Sprint*, *Wieczorna Zmiana*, osiągnięcia kolekcjonerskie)
+- **EXP** - za każde ukończone zadanie (+50% za wcześniejsze ukończenie, -50% za spóźnienie)
+- **Poziomy** - 20 poziomów z unikalnymi tytułami (od *Kadet* do *Legenda*)
+- **Osiągnięcia** - 36 standardowych osiągnięć do odblokowania
+- **Daily questy** - 3 losowe wyzwania każdego dnia z puli 79, bonus +35 EXP za ukończenie wszystkich
+- **Rare Drops** - 13 przedmiotów do zebrania (Common, Rare, Epic, Legendary)
+- **Exclusive Achievements** - 14 specjalnych osiągnięć (np. *Dzień Mocy*, *Poranny Sprint*, *Wieczorna Zmiana*, osiągnięcia kolekcjonerskie)
 
 ### 📚 Plan zajęć
 - Dodawanie zajęć (nazwa, prowadzący, dzień, godzina, sala, typ)
@@ -87,8 +87,8 @@ cd questdo_local
 ```
 
 Co robią skrypty:
-- `setup_questdo.sh` — tworzy środowisko `.venv`, instaluje zależności z `backend/requirements.txt` (`fastapi`, `uvicorn`, `sqlalchemy`), a następnie wykonuje `npm install` i `npm run build` w katalogu `frontend/`.
-- `start_questdo.sh` — uruchamia lokalny serwer FastAPI (który serwuje API oraz zbudowany frontend z `frontend/dist`) pod adresem `http://127.0.0.1:8000` i otwiera przeglądarkę. Jeśli `.venv` lub `frontend/dist` nie istnieją, skrypt automatycznie je przygotuje.
+- `setup_questdo.sh` - tworzy środowisko `.venv`, instaluje zależności z `backend/requirements.txt` (`fastapi`, `uvicorn`, `sqlalchemy`), a następnie wykonuje `npm install` i `npm run build` w katalogu `frontend/`.
+- `start_questdo.sh` - uruchamia lokalny serwer FastAPI (który serwuje API oraz zbudowany frontend z `frontend/dist`) pod adresem `http://127.0.0.1:8000` i otwiera przeglądarkę. Jeśli `.venv` lub `frontend/dist` nie istnieją, skrypt automatycznie je przygotuje.
 
 Aby zatrzymać serwer, naciśnij `Ctrl+C`.
 
@@ -118,10 +118,10 @@ W repozytorium znajduje się plik `QuestDo Lokalnie.desktop`. Jeśli przeniesies
 Jeśli chcesz rozwijać frontend z hot-reloadem:
 
 ```bash
-# Terminal 1 — backend
+# Terminal 1 - backend
 HOST=127.0.0.1 PORT=8000 .venv/bin/python backend/main.py
 
-# Terminal 2 — frontend (http://127.0.0.1:5173)
+# Terminal 2 - frontend (http://127.0.0.1:5173)
 cd frontend && npm run dev
 ```
 

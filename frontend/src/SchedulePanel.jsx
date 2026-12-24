@@ -382,7 +382,7 @@ export default function SchedulePanel({
             {item.is_recurring && <span className="badge category"><RepeatIcon size={12} /> {getWeekdaysLong()[item.day_of_week]}</span>}
             {item.location && <span className="badge category"><PinLocationIcon size={12} /> {item.location}</span>}
             {item.lecturer && <span className="badge category"><UserIcon size={12} /> {item.lecturer}</span>}
-            {item.completed && <span className="badge exp">✅ {t("completed")}</span>}
+            {item.completed && <span className="badge exp"><CheckIcon size={11} /> {t("completed")}</span>}
           </div>
         )}
         onItemDelete={deleteEntry}

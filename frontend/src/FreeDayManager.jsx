@@ -3,6 +3,7 @@ import { useState } from "react";
 import axios from "axios";
 import { useLanguage } from "./i18n.jsx";
 import { translateHolidayName } from "./i18nHelpers";
+import { CloseIcon, TrashIcon } from "./Icons";
 
 // Lokalna konwersja daty na YYYY-MM-DD (bez przesunięcia strefy czasowej)
 function toDateStr(d) {
@@ -73,17 +74,17 @@ export default function FreeDayManager({ freeDays, setFreeDays, selectedDate, ap
         <div className="free-day-popover" role="dialog" aria-label={t("manageFreeDays")}>
           <div className="free-day-popover-header">
             <h4>🎓 {t("manageFreeDays")}</h4>
-            <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label={t("close")}>✕</button>
+            <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label={t("close")}><CloseIcon size={14} /></button>
           </div>
           {existing ? (
             <div className="free-day-popover-body">
               <p className="panel-hint">
                 {t("dayMarkedAs")}{" "}
                 <strong>{dayTypeLabel(existing.day_type)}</strong>
-                {existing.notes ? ` — ${translateHolidayName(existing.notes, language)}` : ""}
+                {existing.notes ? ` - ${translateHolidayName(existing.notes, language)}` : ""}
               </p>
               <div className="row">
-                <button type="button" className="danger-btn" onClick={handleDelete}>🗑️ {t("removeMark")}</button>
+                <button type="button" className="danger-btn" onClick={handleDelete}><TrashIcon size={14} /> {t("removeMark")}</button>
                 <button type="button" className="cancel-btn" onClick={() => setOpen(false)}>{t("cancel")}</button>
               </div>
             </div>

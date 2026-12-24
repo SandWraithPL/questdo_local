@@ -14,12 +14,12 @@ for arg in "$@"; do
 done
 
 if [ ! -x "${APP_DIR}/.venv/bin/python" ]; then
-  echo "Brak środowiska .venv — uruchamiam setup_questdo.sh..."
+  echo "Brak środowiska .venv - uruchamiam setup_questdo.sh..."
   "${APP_DIR}/setup_questdo.sh"
 fi
 
 if [ ! -f "${APP_DIR}/frontend/dist/index.html" ]; then
-  echo "Brak zbudowanego frontendu (frontend/dist) — buduję..."
+  echo "Brak zbudowanego frontendu (frontend/dist) - buduję..."
   (cd "${APP_DIR}/frontend" && npm install && npm run build)
 fi
 

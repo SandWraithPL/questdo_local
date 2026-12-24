@@ -667,6 +667,7 @@ function PlayerSummary({ user, progress }) {
 
 // Komponent wyzwań dziennych - pokazuje postęp w 3 wyzwaniach
 function ChallengesBar({ challenges }) {
+  const { t } = useLanguage();
   const [collapsed, setCollapsed] = useState(readChallengesCollapsedPreference);
   if (!challenges?.goals?.length) return null;
   const bonusExp = challenges.triple_bonus_exp || 35;
@@ -731,7 +732,7 @@ function ChallengesBar({ challenges }) {
               return (
                 <div key={g.id} className={`challenge-item ${done ? "done completed" : ""}`}>
                   <div className="challenge-row-top">
-                    <span className="challenge-icon">{done ? "✅" : g.icon}</span>
+                    <span className="challenge-icon">{done ? <CheckIcon size={14} /> : g.icon}</span>
                     <span className="challenge-label">{g.label}</span>
                     <div className="challenge-progress-small"><div className="challenge-fill-small" style={{ width: `${pct}%` }} /></div>
                     <span className="challenge-count-small">{g.current}/{g.target}</span>
@@ -1503,7 +1504,7 @@ export default function App() {
       await loadTasksOnly();
       showToast(t("taskAdded"));
     } catch (err) {
-      showToast(err.response?.data?.detail || "Blad dodawania - sprobuj ponownie");
+      showToast(err.response?.data?.detail || "Błąd dodawania - spróbuj ponownie");
     } finally {
       setIsAddingTask(false);
     }
@@ -1580,7 +1581,7 @@ export default function App() {
         const challengesRes = await axios.get(`${API}/challenges`, { headers });
         setChallenges(challengesRes.data);
       } catch (err) {
-        showToast(err.response?.data?.detail || "Blad aktualizacji - sprobuj ponownie");
+        showToast(err.response?.data?.detail || "Błąd aktualizacji - spróbuj ponownie");
       } finally {
         setLoadingTaskIds(prev => {
           const newSet = new Set(prev);
@@ -1627,7 +1628,7 @@ export default function App() {
       } catch (err) {
         // Przywracamy oryginalne zadanie w razie błędu
         setTasks(prev => prev.map(item => item.id === id ? originalTask : item));
-        showToast(err.response?.data?.detail || "Blad zapisu - sprobuj ponownie");
+        showToast(err.response?.data?.detail || "Błąd zapisu - spróbuj ponownie");
       }
     });
   };
@@ -1690,7 +1691,7 @@ export default function App() {
         const challengesRes = await axios.get(`${API}/challenges`, { headers });
         setChallenges(challengesRes.data);
       } catch (err) {
-        showToast(err.response?.data?.detail || "Blad aktualizacji - sprobuj ponownie");
+        showToast(err.response?.data?.detail || "Błąd aktualizacji - spróbuj ponownie");
       } finally {
         setLoadingTaskIds(prev => {
           const newSet = new Set(prev);
@@ -1756,7 +1757,7 @@ export default function App() {
           showToast("Zadanie już nie istnieje");
           setTasks(prev => prev.filter(item => item.id !== task.id));
         } else {
-          showToast(err.response?.data?.detail || "Blad usuwania - sprobuj ponownie");
+          showToast(err.response?.data?.detail || "Błąd usuwania - spróbuj ponownie");
         }
       } finally {
         setDeletingTaskIds(prev => {

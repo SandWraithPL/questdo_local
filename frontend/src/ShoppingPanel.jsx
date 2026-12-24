@@ -413,7 +413,7 @@ export default function ShoppingPanel({
 
     try {
       const res = await axios.post(`${api}/default-articles/import`, { entries: validEntries }, { headers });
-      onToast(`📤 Zaimportowano ${res.data.imported} artykułów`);
+      onToast(t("shoppingImported"));
       if (res.data.errors.length > 0) {
         onToast(`Błędy: ${res.data.errors.slice(0, 3).join(", ")}`);
       }
@@ -701,7 +701,7 @@ export default function ShoppingPanel({
                       />
                       <span>
                         {cat.emoji} {ing.name}
-                        {scaled ? ` — ${scaled} ${ing.unit}` : ""}
+                        {scaled ? ` - ${scaled} ${ing.unit}` : ""}
                       </span>
                     </label>
                   );

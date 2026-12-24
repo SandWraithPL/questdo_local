@@ -304,7 +304,7 @@ export default function EarningsPanel({
         setEntries((prev) => prev.filter((e) => e.id !== entry.id));
         applyUserFromResponse(res.data, onUserUpdate);
         await refreshSummary();
-        onToast("🗑️ Usunięto wpis");
+        onToast(t("earningsDeleted"));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd usuwania");
       }
@@ -600,7 +600,7 @@ export default function EarningsPanel({
                     <div className="task-meta">
                       <span className="badge category">{entry.hours}h × {formatRate(entry.hourly_rate)}</span>
                       <span className="badge exp">{t("earningsGross")} {formatMoney(entry.gross)}</span>
-                      {entry.tax_enabled && <span className="badge timing-late">{t("earningsTax")} {entry.tax_percent}% (−{formatMoney(entry.tax)})</span>}
+                      {entry.tax_enabled && <span className="badge timing-late">{t("earningsTax")} {entry.tax_percent}% (-{formatMoney(entry.tax)})</span>}
                       <span className="badge category">{t("earningsNet")} {formatMoney(entry.net)}</span>
                       {entry.is_recurring && <span className="badge category">🔁 {getWeekdaysLong()[entry.day_of_week]}</span>}
                       {entry.end_date && <span className="badge timing-late">{t("scheduleEnd")} {entry.end_date}</span>}

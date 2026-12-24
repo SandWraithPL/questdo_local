@@ -1,8 +1,9 @@
-// Panel ustawień - profil lokalny, kopia bazy i domyślne artykuły zakupów
+// Panel ustawien - profil lokalny, kopia bazy i domyslne artykuly zakupow
 import { useState, useEffect } from "react";
 import axios from "axios";
 import { SHOPPING_CATEGORIES, getShoppingCategoryLabel } from "./ShoppingPanel";
 import { useLanguage } from "./i18n.jsx";
+import { EditIcon, TrashIcon, CheckIcon, CloseIcon } from "./Icons";
 
 // Formatuje kwotę na polski format (np. 10,50 zł)
 function formatMoney(value) {
@@ -256,14 +257,14 @@ export default function CategoriesPanel({
                       <option key={c.value} value={c.value}>{c.emoji} {getShoppingCategoryLabel(c.value, language)}</option>
                     ))}
                   </select>
-                  <button type="button" className="save-mini" onClick={saveEdit}>✓</button>
+                  <button type="button" className="save-mini" onClick={saveEdit}><CheckIcon size={13} /></button>
                   <button type="button" className="cancel-mini" onClick={() => {
                     setEditingId(null);
                     setEditName("");
                     setEditUnit("szt");
                     setEditCat("other");
                     setEditPrice("");
-                  }}>✗</button>
+                  }}><CloseIcon size={13} /></button>
                 </div>
               ) : (
                 <>
@@ -276,8 +277,8 @@ export default function CategoriesPanel({
                     </div>
                   </div>
                   <div className="task-actions">
-                    <button type="button" className="icon-btn" onClick={() => startEdit(article)} title={t("edit")}>✏️</button>
-                    <button type="button" className="icon-btn delete" onClick={() => deleteArticle(article.id)} title={t("delete")}>🗑️</button>
+                    <button type="button" className="icon-btn" onClick={() => startEdit(article)} title={t("edit")}><EditIcon size={14} /></button>
+                    <button type="button" className="icon-btn delete" onClick={() => deleteArticle(article.id)} title={t("delete")}><TrashIcon size={14} /></button>
                   </div>
                 </>
               )}

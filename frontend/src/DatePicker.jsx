@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useLanguage, t as globalT } from "./i18n.jsx";
 import { getLocale } from "./i18nHelpers";
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from "./Icons";
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, CheckIcon } from "./Icons";
 
 // Skróty dni tygodnia - funkcja dla i18n
 const getWeekdays = () => [globalT("mon"), globalT("tue"), globalT("wed"), globalT("thu"), globalT("fri"), globalT("sat"), globalT("sun")];
@@ -208,7 +208,7 @@ export default function DatePicker({ value, onChange, label }) {
               <>
                 <button type="button" className="dp-nav" onClick={() => setView("days")} aria-label={t("prevRange")}><ChevronLeft size={15} /></button>
                 <button type="button" className="dp-title" onClick={() => setView("years")}>{year}</button>
-                <button type="button" className="dp-nav" onClick={() => setView("days")}>✓</button>
+                <button type="button" className="dp-nav" onClick={() => setView("days")} aria-label={t("save")}><CheckIcon size={14} /></button>
               </>
             )}
             {view === "years" && (

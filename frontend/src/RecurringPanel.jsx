@@ -1,9 +1,10 @@
-// Panel zarządzania cyklicznymi wydarzeniami (urodziny, rocznice, przypomnienia)
+// Panel zarzadzania cyklicznymi wydarzeniami (urodziny, rocznice, przypomnienia)
 import { useState, useEffect } from "react";
 import axios from "axios";
 import DatePicker from "./DatePicker";
 import { useLanguage } from "./i18n.jsx";
 import { getLocale } from "./i18nHelpers";
+import { EditIcon, TrashIcon, CheckIcon, CloseIcon } from "./Icons";
 
 // Kategorie wydarzeń
 const EVENT_CATEGORIES = [
@@ -122,7 +123,7 @@ export default function RecurringPanel({ api, headers, onToast, onRefresh }) {
       }, { headers });
       resetForm();
       setShowAdd(false);
-      onToast("✅ Dodano wydarzenie cykliczne");
+      onToast(t("recurringAdded"));
       loadRecurringEvents();
       onRefresh?.();
     } catch (err) {
@@ -136,7 +137,7 @@ export default function RecurringPanel({ api, headers, onToast, onRefresh }) {
 
     try {
       await axios.delete(`${api}/recurring-events/${id}`, { headers });
-      onToast("🗑️ Usunięto wydarzenie cykliczne");
+      onToast(t("recurringDeleted"));
       loadRecurringEvents();
       onRefresh?.();
     } catch (err) {
@@ -155,7 +156,7 @@ export default function RecurringPanel({ api, headers, onToast, onRefresh }) {
 
     try {
       await Promise.all(recurringEvents.map(event => axios.delete(`${api}/recurring-events/${event.id}`, { headers })));
-      onToast(`🗑️ Usunięto wszystkie ${count} wydarzeń cyklicznych`);
+      onToast(t("recurringDeletedAll", { count }));
       loadRecurringEvents();
       onRefresh?.();
     } catch (err) {
@@ -193,7 +194,7 @@ export default function RecurringPanel({ api, headers, onToast, onRefresh }) {
         day: null,
       }, { headers });
       setEditingId(null);
-      onToast("✅ Zaktualizowano wydarzenie");
+      onToast(t("recurringUpdated"));
       loadRecurringEvents();
       onRefresh?.();
     } catch (err) {
@@ -212,9 +213,9 @@ export default function RecurringPanel({ api, headers, onToast, onRefresh }) {
     <div className="module-panel recurring-panel">
       <div className="day-tasks-panel">
         <div className="tasks-header">
-          <h3>🔄 {t("recurringEventsTitle")}</h3>
+          <h3>{t("recurringEventsTitle")}</h3>
           <button type="button" className="danger-btn danger-btn--inline" onClick={deleteAllRecurringEvents}>
-            🗑️ {t("deleteAll")}
+            <TrashIcon size={14} /> {t("deleteAll")}
           </button>
         </div>
         <p className="panel-hint">{t("recurringHint")}</p>
@@ -292,8 +293,8 @@ export default function RecurringPanel({ api, headers, onToast, onRefresh }) {
                   />
                   <DatePicker value={editStartDate} onChange={setEditStartDate} label={t("recurringStartDate")} />
                   <DatePicker value={editEndDate} onChange={setEditEndDate} label={t("recurringEndDate")} />
-                  <button type="button" className="save-mini" onClick={saveEdit}>✓</button>
-                  <button type="button" className="cancel-mini" onClick={() => setEditingId(null)}>✗</button>
+                  <button type="button" className="save-mini" onClick={saveEdit}><CheckIcon size={13} /></button>
+                  <button type="button" className="cancel-mini" onClick={() => setEditingId(null)}><CloseIcon size={13} /></button>
                 </div>
               ) : (
                 <>
@@ -307,8 +308,8 @@ export default function RecurringPanel({ api, headers, onToast, onRefresh }) {
                     </div>
                   </div>
                   <div className="task-actions">
-                    <button type="button" className="icon-btn" onClick={() => startEdit(event)} title={t("edit")}>✏️</button>
-                    <button type="button" className="icon-btn delete" onClick={() => deleteRecurringEvent(event.id)} title={t("delete")}>🗑️</button>
+                    <button type="button" className="icon-btn" onClick={() => startEdit(event)} title={t("edit")}><EditIcon size={14} /></button>
+                    <button type="button" className="icon-btn delete" onClick={() => deleteRecurringEvent(event.id)} title={t("delete")}><TrashIcon size={14} /></button>
                   </div>
                 </>
               )}

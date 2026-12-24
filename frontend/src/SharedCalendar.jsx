@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useLanguage, t as globalT } from "./i18n.jsx";
 import { getLocale, translateHolidayName } from "./i18nHelpers";
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from "./Icons";
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, CheckIcon, TrashIcon } from "./Icons";
 
 // Nazwy dni tygodnia (skrócone i pełne) - funkcje aby były dynamiczne
 const getWeekdays = () => [globalT("mon"), globalT("tue"), globalT("wed"), globalT("thu"), globalT("fri"), globalT("sat"), globalT("sun")];
@@ -293,7 +293,7 @@ export default function SharedCalendar({
           <div key={item.id} className={`day-task ${isItemCompleted(item) ? "completed" : ""}`}>
             {onItemToggle ? (
               isItemCompleted(item) ? (
-                <div className="task-check checked locked">✓</div>
+                <div className="task-check checked locked"><CheckIcon size={13} /></div>
               ) : (
                 <button type="button" className="task-check" onClick={() => onItemToggle(item)} />
               )
@@ -304,7 +304,7 @@ export default function SharedCalendar({
               <strong>{getItemLabel(item)}</strong>
               {renderItemMeta?.(item)}
             </div>
-            {onItemDelete && <button type="button" className="icon-btn delete" onClick={() => onItemDelete(item)}>🗑</button>}
+            {onItemDelete && <button type="button" className="icon-btn delete" onClick={() => onItemDelete(item)} title={t("delete")}><TrashIcon size={14} /></button>}
           </div>
         ))}
       </div>

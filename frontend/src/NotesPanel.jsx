@@ -322,7 +322,7 @@ export default function NotesPanel({ api, headers, notes, setNotes, onToast }) {
                     aria-expanded={isExpanded}
                   >
                     <span className="note-card-title">
-                      {note.pinned && <span className="note-pin-mark" aria-hidden="true">📌 </span>}
+                      {note.pinned && <span className="note-pin-mark" aria-hidden="true"><PinIcon size={12} /> </span>}
                       {note.title}
                     </span>
                   </button>
@@ -333,7 +333,7 @@ export default function NotesPanel({ api, headers, notes, setNotes, onToast }) {
                       onClick={() => togglePin(note)}
                       title={note.pinned ? t("notesUnpin") : t("notesPinTop")}
                     >
-                      📌
+                      <PinIcon size={14} />
                     </button>
                     <button
                       type="button"
@@ -341,7 +341,7 @@ export default function NotesPanel({ api, headers, notes, setNotes, onToast }) {
                       onClick={() => copyContent(note)}
                       title={t("notesCopy")}
                     >
-                      📋
+                      <CopyIcon size={14} />
                     </button>
                     <button
                       type="button"
@@ -349,7 +349,7 @@ export default function NotesPanel({ api, headers, notes, setNotes, onToast }) {
                       onClick={() => openEditForm(note)}
                       title={t("edit")}
                     >
-                      ✏️
+                      <EditIcon size={14} />
                     </button>
                     <button
                       type="button"
@@ -357,7 +357,7 @@ export default function NotesPanel({ api, headers, notes, setNotes, onToast }) {
                       onClick={() => deleteNote(note)}
                       title={t("delete")}
                     >
-                      🗑️
+                      <TrashIcon size={14} />
                     </button>
                   </div>
                 </div>
