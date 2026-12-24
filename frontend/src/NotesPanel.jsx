@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { useLanguage } from "./i18n.jsx";
 import { getLocale } from "./i18nHelpers";
-import { ChevronDown, ChevronUp } from "./Icons";
+import { ChevronDown, ChevronUp, EditIcon, TrashIcon, CopyIcon, PinIcon, CheckIcon, CloseIcon } from "./Icons";
 
 const NOTE_CATEGORIES = [
   { value: "dom", emoji: "🏠", labelKey: "noteCatDom" },
@@ -131,12 +131,12 @@ export default function NotesPanel({ api, headers, notes, setNotes, onToast }) {
       if (editingId) {
         const res = await axios.patch(`${api}/notes/${editingId}`, payload, { headers });
         setNotes((prev) => sortNotes(prev.map((n) => (n.id === editingId ? res.data : n))));
-        onToast("✅ Zaktualizowano notatkę");
+        onToast(t("noteUpdated"));
       } else {
         const res = await axios.post(`${api}/notes`, payload, { headers });
         setNotes((prev) => sortNotes([res.data, ...prev]));
         setExpandedId(res.data.id);
-        onToast("📌 Zapisano notatkę");
+        onToast(t("noteSaved"));
       }
       cancelForm();
     } catch (err) {
@@ -154,7 +154,7 @@ export default function NotesPanel({ api, headers, notes, setNotes, onToast }) {
         { headers }
       );
       setNotes((prev) => sortNotes(prev.map((n) => (n.id === note.id ? res.data : n))));
-      onToast(res.data.pinned ? "📌 Przypięto notatkę" : "Odpięto notatkę");
+      onToast(res.data.pinned ? t("notePinned") : t("noteUnpinned"));
     } catch (err) {
       onToast(err.response?.data?.detail || "Nie udało się zmienić przypięcia");
     }
@@ -166,7 +166,7 @@ export default function NotesPanel({ api, headers, notes, setNotes, onToast }) {
       await axios.delete(`${api}/notes/${note.id}`, { headers });
       setNotes((prev) => prev.filter((n) => n.id !== note.id));
       if (expandedId === note.id) setExpandedId(null);
-      onToast("🗑️ Usunięto notatkę");
+      onToast(t("noteDeleted"));
     } catch (err) {
       onToast(err.response?.data?.detail || "Błąd usuwania notatki");
     }
@@ -242,7 +242,7 @@ export default function NotesPanel({ api, headers, notes, setNotes, onToast }) {
           />
           <div className="row">
             <button type="button" onClick={saveNote} disabled={isSaving}>
-              {isSaving ? `⏳ ${t("saving")}` : editingId ? t("saveChanges") : t("notesSaveBtn")}
+              {isSaving ? <><span className="spinner-xs" /> {t("saving")}</> : editingId ? t("saveChanges") : t("notesSaveBtn")}
             </button>
             <button type="button" className="cancel-btn" onClick={cancelForm}>{t("cancel")}</button>
           </div>

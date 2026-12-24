@@ -1,9 +1,9 @@
-// Panel przepisów — połączony z domyślnymi artykułami i listą zakupów
+// Panel przepisow - polaczony z domyslnymi artykulami i lista zakupow
 import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { SHOPPING_CATEGORIES, getShoppingCategoryLabel } from "./ShoppingPanel";
 import { useLanguage } from "./i18n.jsx";
-import { ChevronDown, ChevronUp } from "./Icons";
+import { ChevronDown, ChevronUp, EditIcon, TrashIcon, CartIcon, CheckIcon, CloseIcon } from "./Icons";
 
 const RECIPE_UNITS = [
   { value: "szt", label: "szt." },
@@ -231,12 +231,12 @@ export default function RecipesPanel({
       if (editingId) {
         const res = await axios.patch(`${api}/recipes/${editingId}`, payload, { headers });
         setRecipes((prev) => prev.map((r) => (r.id === editingId ? res.data : r)));
-        onToast("✅ Zaktualizowano przepis");
+        onToast(t("recipeUpdated"));
       } else {
         const res = await axios.post(`${api}/recipes`, payload, { headers });
         setRecipes((prev) => [res.data, ...prev]);
         setExpandedId(res.data.id);
-        onToast("📖 Dodano przepis");
+        onToast(t("recipeAdded"));
       }
       cancelForm();
     } catch (err) {
@@ -253,7 +253,7 @@ export default function RecipesPanel({
       setRecipes((prev) => prev.filter((r) => r.id !== recipe.id));
       if (expandedId === recipe.id) setExpandedId(null);
       if (shoppingModalRecipeId === recipe.id) setShoppingModalRecipeId(null);
-      onToast("🗑️ Usunięto przepis");
+      onToast(t("recipeDeleted"));
     } catch (err) {
       onToast(err.response?.data?.detail || "Błąd usuwania przepisu");
     }
@@ -301,7 +301,7 @@ export default function RecipesPanel({
         }
         const added = res.data?.added_count || 0;
         const updated = res.data?.updated_count || 0;
-        onToast(`🛒 Dodano ${added}, połączono ${updated} składników do zakupów`);
+        onToast(t("shoppingFromRecipeAdded", { added, updated }));
         setShoppingModalRecipeId(null);
         loadDefaultArticles();
       } catch (err) {
@@ -461,16 +461,16 @@ export default function RecipesPanel({
                     <li key={`${ing.name}-${idx}`} className="recipe-ing-draft-item">
                       <span className="recipe-ing-name">
                         {cat.emoji} <strong>{ing.name}</strong>
-                        {ing.quantity ? ` — ${formatQty(ing.quantity)} ${ing.unit}` : ` (${ing.unit})`}
+                        {ing.quantity ? ` - ${formatQty(ing.quantity)} ${ing.unit}` : ` (${ing.unit})`}
                         {ing.price > 0 ? <span className="recipe-ing-price"> · {formatMoney(ing.price)}</span> : null}
                       </span>
                       <button
                         type="button"
                         className="icon-btn delete"
                         onClick={() => removeIngredientAt(idx)}
-                        title="Usuń składnik"
+                        title={t("delete")}
                       >
-                        ✕
+                        <CloseIcon size={13} />
                       </button>
                     </li>
                   );
@@ -488,7 +488,7 @@ export default function RecipesPanel({
 
           <div className="row">
             <button type="button" onClick={saveRecipe} disabled={isSaving}>
-              {isSaving ? `⏳ ${t("saving")}` : editingId ? t("saveChanges") : t("recipesSaveBtn")}
+              {isSaving ? <><span className="spinner-xs" /> {t("saving")}</> : editingId ? t("saveChanges") : t("recipesSaveBtn")}
             </button>
             <button type="button" className="cancel-btn" onClick={cancelForm}>{t("cancel")}</button>
           </div>
@@ -555,8 +555,8 @@ export default function RecipesPanel({
                     >
                       {t("recipesToShopping")}
                     </button>
-                    <button type="button" className="icon-btn" onClick={() => openEditForm(recipe)} title={t("edit")}>✏️</button>
-                    <button type="button" className="icon-btn delete" onClick={() => deleteRecipe(recipe)} title={t("delete")}>🗑️</button>
+                    <button type="button" className="icon-btn" onClick={() => openEditForm(recipe)} title={t("edit")}><EditIcon size={14} /></button>
+                    <button type="button" className="icon-btn delete" onClick={() => deleteRecipe(recipe)} title={t("delete")}><TrashIcon size={14} /></button>
                   </div>
                 </div>
 
@@ -602,7 +602,7 @@ export default function RecipesPanel({
                             />
                             <span>
                               {cat.emoji} {ing.name}
-                              {scaled ? ` — ${scaled} ${ing.unit}` : ""}
+                              {scaled ? ` - ${scaled} ${ing.unit}` : ""}
                             </span>
                           </label>
                         );

@@ -1,4 +1,4 @@
-// Panel planu zajęć - zarządzanie harmonogramem, import/export
+// Panel planu zajec - zarzadzanie harmonogramem, import/export
 import { useMemo, useState, useEffect } from "react";
 import axios from "axios";
 import SharedCalendar, { getWeekdaysLong } from "./SharedCalendar";
@@ -8,6 +8,7 @@ import FreeDayManager from "./FreeDayManager";
 import { toVirtualRecurringTasks } from "./recurringHelpers";
 import { useLanguage } from "./i18n.jsx";
 import { getLocale, translateHolidayName } from "./i18nHelpers";
+import { EditIcon, TrashIcon, CopyIcon, DownloadIcon, UploadIcon, CheckIcon, CloseIcon, RepeatIcon, ClockIcon, PinLocationIcon, UserIcon } from "./Icons";
 
 // Kategorie eventów
 const EVENT_CATEGORIES = [
@@ -159,7 +160,7 @@ export default function SchedulePanel({
           return [...filtered, ...newEntries];
         });
 
-        onToast(`✅ Dodano ${newEntries.length} ${newEntries.length === 1 ? 'zajęcia' : 'zajęć'} do planu`);
+        onToast(t("scheduleAddedToast", { count: newEntries.length }));
       } catch (err) {
         setEntries(prev => prev.filter(e => e.id !== tempId));
         onToast(err.response?.data?.detail || "Błąd dodawania");
@@ -173,7 +174,7 @@ export default function SchedulePanel({
       try {
         await axios.delete(`${api}/schedule/${entry.id}`, { headers });
         setEntries((prev) => prev.filter((e) => e.id !== entry.id));
-        onToast("🗑️ Usunięto z planu");
+        onToast(t("scheduleDeletedToast"));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd usuwania");
       }
@@ -234,7 +235,7 @@ export default function SchedulePanel({
         const res = await axios.get(`${api}/schedule`, { headers });
         setEntries(res.data);
         setEditingId(null);
-        onToast("✅ Zaktualizowano zajęcia");
+        onToast(t("scheduleUpdatedToast"));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd aktualizacji");
       }
@@ -331,7 +332,7 @@ export default function SchedulePanel({
         );
         await Promise.all(deletePromises);
         setEntries((prev) => prev.filter((e) => e.completed));
-        onToast(`🗑️ Usunięto ${unfinished.length} nieukończonych zajęć`);
+        onToast(t("scheduleDeletedAllToast", { count: unfinished.length }));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd usuwania planu");
       }
@@ -358,7 +359,7 @@ export default function SchedulePanel({
         const res = await axios.get(`${api}/schedule`, { headers });
         setEntries(res.data);
         setCopyModal(null);
-        onToast("📋 Skopiowano zajęcia");
+        onToast(t("scheduleCopiedToast"));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd kopiowania");
       }
@@ -377,10 +378,10 @@ export default function SchedulePanel({
         isItemCompleted={(item) => item.completed === true}
         renderItemMeta={(item) => (
           <div className="task-meta">
-            <span className="badge category">🕐 {item.start_time}–{item.end_time}</span>
-            {item.is_recurring && <span className="badge category">🔁 {getWeekdaysLong()[item.day_of_week]}</span>}
-            {item.location && <span className="badge category">📍 {item.location}</span>}
-            {item.lecturer && <span className="badge category">👤 {item.lecturer}</span>}
+            <span className="badge category"><ClockIcon size={12} /> {item.start_time}-{item.end_time}</span>
+            {item.is_recurring && <span className="badge category"><RepeatIcon size={12} /> {getWeekdaysLong()[item.day_of_week]}</span>}
+            {item.location && <span className="badge category"><PinLocationIcon size={12} /> {item.location}</span>}
+            {item.lecturer && <span className="badge category"><UserIcon size={12} /> {item.lecturer}</span>}
             {item.completed && <span className="badge exp">✅ {t("completed")}</span>}
           </div>
         )}
@@ -409,7 +410,7 @@ export default function SchedulePanel({
       <div className="day-tasks-panel">
         <div className="tasks-header">
           <h3>
-            {t("scheduleTitle")} — {new Date(`${selectedStr}T12:00:00`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}
+            {t("scheduleTitle")} - {new Date(`${selectedStr}T12:00:00`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}
             {(() => {
               const freeDay = freeDays.find(fd => fd.date === selectedStr);
               const holidayName = translateHolidayName(freeDay?.notes, language);
@@ -421,9 +422,9 @@ export default function SchedulePanel({
             })()}
           </h3>
           <div className="import-export-buttons">
-            <button type="button" className="icon-btn" onClick={handleExport} title={t("exportSchedule")}>📥</button>
-            <button type="button" className="icon-btn" onClick={() => setShowImport(!showImport)} title={t("importSchedule")}>📤</button>
-            <button type="button" className="danger-btn danger-btn--inline" onClick={handleDeleteAll} title={t("deleteUnfinished")}>🗑️ {t("deleteUnfinished")}</button>
+            <button type="button" className="icon-btn" onClick={handleExport} title={t("exportSchedule")}><DownloadIcon size={15} /></button>
+            <button type="button" className="icon-btn" onClick={() => setShowImport(!showImport)} title={t("importSchedule")}><UploadIcon size={15} /></button>
+            <button type="button" className="danger-btn danger-btn--inline" onClick={handleDeleteAll} title={t("deleteUnfinished")}><TrashIcon size={14} /> {t("deleteUnfinished")}</button>
           </div>
         </div>
 
@@ -460,8 +461,8 @@ export default function SchedulePanel({
                     <TimePicker value={editStartTime} onChange={setEditStartTime} label={`${t("scheduleStart")}:`} />
                     <TimePicker value={editEndTime} onChange={setEditEndTime} label={`${t("scheduleEnd")}:`} />
                   </div>
-                  <button type="button" className="save-mini" onClick={saveEdit}>✓</button>
-                  <button type="button" className="cancel-mini" onClick={cancelEdit}>✗</button>
+                  <button type="button" className="save-mini" onClick={saveEdit}><CheckIcon size={13} /></button>
+                  <button type="button" className="cancel-mini" onClick={cancelEdit}><CloseIcon size={13} /></button>
                 </div>
               ) : (
                 // Widok normalny
@@ -469,17 +470,17 @@ export default function SchedulePanel({
                   <div className="task-info">
                     <h4 className={entry.completed ? "done" : ""}>{entry.title}</h4>
                     <div className="task-meta">
-                      <span className="badge category">🕐 {entry.start_time}–{entry.end_time}</span>
-                      {entry.is_recurring && <span className="badge category">🔁 {getWeekdaysLong()[entry.day_of_week]}</span>}
-                      {entry.location && <span className="badge category">📍 {entry.location}</span>}
-                      {entry.lecturer && <span className="badge category">👤 {entry.lecturer}</span>}
-                      {entry.completed && <span className="badge exp">✅ Ukończone</span>}
+                      <span className="badge category"><ClockIcon size={12} /> {entry.start_time}-{entry.end_time}</span>
+                      {entry.is_recurring && <span className="badge category"><RepeatIcon size={12} /> {getWeekdaysLong()[entry.day_of_week]}</span>}
+                      {entry.location && <span className="badge category"><PinLocationIcon size={12} /> {entry.location}</span>}
+                      {entry.lecturer && <span className="badge category"><UserIcon size={12} /> {entry.lecturer}</span>}
+                      {entry.completed && <span className="badge exp"><CheckIcon size={12} /> {t("completed")}</span>}
                     </div>
                   </div>
                   <div className="task-actions">
-                    <button type="button" className="icon-btn" onClick={() => startEdit(entry)} title={t("edit")}>✏️</button>
-                    <button type="button" className="icon-btn" onClick={() => setCopyModal({ entryId: entry.id, targetDate: toDateStr(new Date()) })} title={t("copy")}>📋</button>
-                    <button type="button" className="icon-btn delete" onClick={() => deleteEntry(entry)}>🗑️</button>
+                    <button type="button" className="icon-btn" onClick={() => startEdit(entry)} title={t("edit")}><EditIcon size={14} /></button>
+                    <button type="button" className="icon-btn" onClick={() => setCopyModal({ entryId: entry.id, targetDate: toDateStr(new Date()) })} title={t("copy")}><CopyIcon size={14} /></button>
+                    <button type="button" className="icon-btn delete" onClick={() => deleteEntry(entry)}><TrashIcon size={14} /></button>
                   </div>
                 </>
               )}
@@ -511,7 +512,7 @@ export default function SchedulePanel({
       {/* Modal kopiowania */}
       {copyModal && (
         <div className="add-task">
-          <h3>📋 {t("copy")}</h3>
+          <h3><CopyIcon size={14} /> {t("copy")}</h3>
           <DatePicker value={copyModal.targetDate} onChange={(date) => setCopyModal({ ...copyModal, targetDate: date })} label={t("targetDate")} />
           <div className="row">
             <button type="button" className="add-task-btn" onClick={() => copySchedule(copyModal.entryId, copyModal.targetDate)}>{t("copy")}</button>

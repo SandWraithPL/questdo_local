@@ -26,7 +26,7 @@ import RecurringPanel from "./RecurringPanel"; // Cykliczne wydarzenia
 import FreeDayManager from "./FreeDayManager"; // Zarządzanie dniami wolnymi
 import SharedCalendar from "./SharedCalendar";
 import LanguageSwitcher from "./LanguageSwitcher";
-import { ChevronDown, ChevronUp, CloseIcon, MenuIcon } from "./Icons";
+import { ChevronDown, ChevronUp, CloseIcon, MenuIcon, EditIcon, TrashIcon, CopyIcon, BellIcon, BellOffIcon, DownloadIcon, UndoIcon, CheckIcon } from "./Icons";
 
 // Importy helpersów - funkcje pomocnicze
 import { getRecurringCategoriesForDate, toVirtualRecurringTasks } from "./recurringHelpers";
@@ -831,7 +831,7 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
 
       if (onRefresh) await onRefresh();
       setCopyModal(null);
-      onToast("📋 Skopiowano quest");
+      onToast(t("taskCopied"));
     } catch (err) {
       onToast(err.response?.data?.detail || "Błąd kopiowania");
     }
@@ -879,7 +879,7 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
     <div className="day-tasks-panel">
       <div className="tasks-header">
         <h3>
-          {t("questsHeading")} — {dateLabel}
+          {t("questsHeading")} - {dateLabel}
           {(() => {
             const freeDay = freeDays.find(fd => fd.date === dateStr);
             const holidayName = translateHolidayName(freeDay?.notes, language);
@@ -984,8 +984,8 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
                 </select>
               </div>
               <div className="edit-row-inline">
-                <button type="button" className="save-mini" onClick={() => saveEdit(task)} disabled={loadingTaskIds.has(task.id)}>{loadingTaskIds.has(task.id) ? "⏳" : `✅ ${t("save")}`}</button>
-                <button type="button" className="cancel-mini" onClick={cancelEdit}>❌ {t("cancel")}</button>
+                <button type="button" className="save-mini" onClick={() => saveEdit(task)} disabled={loadingTaskIds.has(task.id)}>{loadingTaskIds.has(task.id) ? <span className="spinner-xs" /> : <><CheckIcon size={13} /> {t("save")}</>}</button>
+                <button type="button" className="cancel-mini" onClick={cancelEdit}><CloseIcon size={13} /> {t("cancel")}</button>
               </div>
             </div>
           ) : (
@@ -1000,7 +1000,7 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
                   title={checkState.title}
                   aria-label={checkState.title}
                 >
-                  {loadingTaskIds.has(task.id) ? "⏳" : (task.completed ? "✓" : "")}
+                  {loadingTaskIds.has(task.id) ? <span className="spinner-xs" /> : (task.completed ? <CheckIcon size={13} /> : "")}
                 </button>
               )}
               {isEvent && <div className="task-check event-indicator">{getEventCategoryEmoji(task.event_category)}</div>}
@@ -1011,7 +1011,7 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
                   {isEvent && <span className="badge event-type">{getEventCategoryLabel(task.event_category)}</span>}
                   {!isEvent && <span className={`badge ${task.difficulty}`}>{task.difficulty === "easy" ? t("difficultyEasy") : task.difficulty === "medium" ? t("difficultyMedium") : t("difficultyHard")}</span>}
                   {!isVirtual && !isEvent && <span className="badge category">{getCategoryEmoji(task.category)} {task.category}</span>}
-                  {!isEvent && !isVirtual && <span className="badge exp">{task.exp_awarded ? `✓ +${task.exp_awarded_amount || EXP_MAP[task.difficulty]} EXP` : `+${task.exp_preview ?? getExpPreview(task.difficulty, task.due_date).amount} EXP`}</span>}
+                  {!isEvent && !isVirtual && <span className="badge exp">{task.exp_awarded ? <><CheckIcon size={11} /> +{task.exp_awarded_amount || EXP_MAP[task.difficulty]} EXP</> : `+${task.exp_preview ?? getExpPreview(task.difficulty, task.due_date).amount} EXP`}</span>}
                   {task.exp_awarded && task.exp_timing && !isVirtual && (() => { const info = getExpTimingLabels()[task.exp_timing]; return info ? <span className={`badge timing ${info.className}`}>{info.text}</span> : null; })()}
                   {!task.exp_awarded && !isEvent && !isVirtual && (() => { const timing = task.exp_timing_preview ?? getExpPreview(task.difficulty, task.due_date).timing; const info = getExpTimingLabels()[timing]; return info ? <span className={`badge timing ${info.className}`}>{info.text}</span> : null; })()}
                   {task.reminder_offset_days !== null && task.reminder_offset_days !== undefined && !isVirtual && <span className="badge reminder">{getReminderLabel(task.reminder_offset_days)}</span>}
@@ -1023,10 +1023,10 @@ function DayTasksPanel({ selectedDate, tasks, recurringEvents = [], onToggle, on
               {!isVirtual && (
               <div className="task-actions">
                 {!task.completed && (
-                  <button className="icon-btn" onClick={() => startEditItem(task)} disabled={loadingTaskIds.has(task.id)} title={t("edit")}>✏️</button>
+                  <button className="icon-btn" onClick={() => startEditItem(task)} disabled={loadingTaskIds.has(task.id)} title={t("edit")}><EditIcon size={14} /></button>
                 )}
-                <button className="icon-btn" onClick={() => setCopyModal({ taskId: task.id, targetDate: toDateStr(new Date()) })} title={t("copy")}>📋</button>
-                <button className="icon-btn delete" onClick={() => onDelete(task)} disabled={deletingTaskIds.has(task.id)} title="Usuń">{deletingTaskIds.has(task.id) ? "⏳" : "🗑️"}</button>
+                <button className="icon-btn" onClick={() => setCopyModal({ taskId: task.id, targetDate: toDateStr(new Date()) })} title={t("copy")}><CopyIcon size={14} /></button>
+                <button className="icon-btn delete" onClick={() => onDelete(task)} disabled={deletingTaskIds.has(task.id)} title={t("delete")}>{deletingTaskIds.has(task.id) ? <span className="spinner-xs" /> : <TrashIcon size={14} />}</button>
               </div>
               )}
             </>
@@ -1109,7 +1109,7 @@ function Profile({
               <CloseIcon size={14} />
             </button>
             <p className="profile-menu-name"><strong>{user.username}</strong></p>
-            <p className="profile-menu-meta">{t("level")} {user.level} — {user.title}</p>
+            <p className="profile-menu-meta">{t("level")} {user.level} - {user.title}</p>
             <p className="profile-menu-meta">{user.exp} {t("exp")} · 🔥 {user.streak} {t("streakDays")}</p>
             <p className="profile-menu-offline">{t("localOfflineHint")}</p>
           </div>
@@ -1125,7 +1125,7 @@ function Profile({
               }}
               disabled={notificationsUnsupported}
             >
-              {notificationsEnabled ? `🔕 ${t("disableNotifications")}` : `🔔 ${t("enableNotifications")}`}
+              {notificationsEnabled ? <><BellOffIcon size={14} /> {t("disableNotifications")}</> : <><BellIcon size={14} /> {t("enableNotifications")}</>}
             </button>
             {!notificationsUnsupported && (
               <p className="profile-notifications-hint">
@@ -1305,7 +1305,7 @@ export default function App() {
     writeNotificationsPreference(true);
     setNotificationsEnabled(true);
     processMissedTaskReminders(tasks);
-    showToast("Powiadomienia lokalne włączone — działają, gdy aplikacja jest otwarta");
+    showToast("Powiadomienia lokalne wlaczone - dzialaja, gdy aplikacja jest otwarta");
   };
 
   // Wyłącza powiadomienia
@@ -1501,9 +1501,9 @@ export default function App() {
       const data = response.data;
 
       await loadTasksOnly();
-      showToast("✅ Zadanie dodane");
+      showToast(t("taskAdded"));
     } catch (err) {
-      showToast(err.response?.data?.detail || "Błąd dodawania – spróbuj ponownie");
+      showToast(err.response?.data?.detail || "Blad dodawania - sprobuj ponownie");
     } finally {
       setIsAddingTask(false);
     }
@@ -1580,7 +1580,7 @@ export default function App() {
         const challengesRes = await axios.get(`${API}/challenges`, { headers });
         setChallenges(challengesRes.data);
       } catch (err) {
-        showToast(err.response?.data?.detail || "Błąd aktualizacji – spróbuj ponownie");
+        showToast(err.response?.data?.detail || "Blad aktualizacji - sprobuj ponownie");
       } finally {
         setLoadingTaskIds(prev => {
           const newSet = new Set(prev);
@@ -1623,11 +1623,11 @@ export default function App() {
         if (data.achievements) setAchievements(data.achievements);
         if (data.history) setHistory(data.history);
 
-        showToast("✅ Zadanie zapisane");
+        showToast(t("taskSaved"));
       } catch (err) {
         // Przywracamy oryginalne zadanie w razie błędu
         setTasks(prev => prev.map(item => item.id === id ? originalTask : item));
-        showToast(err.response?.data?.detail || "Błąd zapisu – spróbuj ponownie");
+        showToast(err.response?.data?.detail || "Blad zapisu - sprobuj ponownie");
       }
     });
   };
@@ -1685,12 +1685,12 @@ export default function App() {
         if (data.achievements) setAchievements(data.achievements);
         if (data.rare_drops) setRareDrops(data.rare_drops);
 
-        showToast("🔄 Cofnięto ukończenie zadania");
+        showToast(t("taskUnchecked"));
 
         const challengesRes = await axios.get(`${API}/challenges`, { headers });
         setChallenges(challengesRes.data);
       } catch (err) {
-        showToast(err.response?.data?.detail || "Błąd aktualizacji – spróbuj ponownie");
+        showToast(err.response?.data?.detail || "Blad aktualizacji - sprobuj ponownie");
       } finally {
         setLoadingTaskIds(prev => {
           const newSet = new Set(prev);
@@ -1706,7 +1706,7 @@ export default function App() {
     try {
       const res = await axios.post(`${API}/local/profile`, { username: newName });
       setUser(prev => ({ ...prev, username: res.data.username }));
-      showToast("✅ Zapisano nazwę profilu");
+      showToast(t("profileNameSaved"));
       return true;
     } catch (err) {
       showToast(err.response?.data?.detail || "Nie udało się zmienić nazwy");
@@ -1756,7 +1756,7 @@ export default function App() {
           showToast("Zadanie już nie istnieje");
           setTasks(prev => prev.filter(item => item.id !== task.id));
         } else {
-          showToast(err.response?.data?.detail || "Błąd usuwania – spróbuj ponownie");
+          showToast(err.response?.data?.detail || "Blad usuwania - sprobuj ponownie");
         }
       } finally {
         setDeletingTaskIds(prev => {

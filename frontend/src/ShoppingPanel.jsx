@@ -1,10 +1,11 @@
-// Panel listy zakupów - zarządzanie produktami i historią (tryb lokalny)
+// Panel listy zakupow - zarzadzanie produktami i historia (tryb lokalny)
 import { useMemo, useState, useEffect } from "react";
 import axios from "axios";
 import { applyUserFromResponse, validateQuantity, isValidQtyInput } from "./helpers";
 import { useEditItem } from "./hooks/useEditItem";
 import { useLanguage } from "./i18n.jsx";
 import { getLocale } from "./i18nHelpers";
+import { EditIcon, TrashIcon, CopyIcon, DownloadIcon, UploadIcon, CheckIcon, CloseIcon, BookIcon, PinIcon } from "./Icons";
 
 // Formatuje kwotę na polski format (np. 10,50 zł)
 function formatMoney(value) {
@@ -140,7 +141,7 @@ export default function ShoppingPanel({
         );
         if (Array.isArray(res.data?.items)) setItems(res.data.items);
         await loadSummary();
-        onToast(`📖 Dodano ${res.data?.added_count || 0}, połączono ${res.data?.updated_count || 0} składników`);
+        onToast(t("shoppingFromRecipeAdded", { added: res.data?.added_count || 0, updated: res.data?.updated_count || 0 }));
         setShowRecipePicker(false);
         setPickedRecipeId(null);
       } catch (err) {
@@ -165,7 +166,7 @@ export default function ShoppingPanel({
         }, { headers });
         setItems((prev) => prev.map((i) => (i.id === id ? res.data.item : i)));
         await loadSummary();
-        onToast("✅ Zapisano");
+        onToast(t("saved"));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd zapisu");
       }
@@ -254,7 +255,7 @@ export default function ShoppingPanel({
         setShowSuggestions(false);
         setSuggestions([]);
 
-        onToast("✅ Dodano do listy zakupów");
+        onToast(t("shoppingItemAdded"));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd dodawania");
       }
@@ -271,7 +272,7 @@ export default function ShoppingPanel({
         await loadShoppingItems();
 
         if (newBought) {
-          onToast("🛒 Kupione!");
+          onToast(t("shoppingBought"));
         } else {
           onToast("↩️ Cofnięto zakup");
         }
@@ -289,7 +290,7 @@ export default function ShoppingPanel({
         await loadShoppingItems();
         applyUserFromResponse(res.data, onUserUpdate);
         await loadSummary();
-        onToast("🗑️ Usunięto produkt");
+        onToast(t("shoppingItemDeleted"));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd usuwania");
       }
@@ -314,7 +315,7 @@ export default function ShoppingPanel({
         await axios.delete(`${api}/shopping/bought/clear`, { headers });
         await loadShoppingItems();
         await loadSummary();
-        onToast("🗑️ Usunięto kupione produkty");
+        onToast(t("shoppingBoughtCleared"));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd czyszczenia");
       }
@@ -354,7 +355,7 @@ export default function ShoppingPanel({
       a.download = res.data.filename;
       a.click();
       URL.revokeObjectURL(url);
-      onToast("📥 Wyeksportowano listę zakupów");
+      onToast(t("shoppingExported"));
     } catch (err) {
       onToast(err.response?.data?.detail || "Błąd eksportu");
     }
@@ -371,7 +372,7 @@ export default function ShoppingPanel({
       a.download = res.data.filename;
       a.click();
       URL.revokeObjectURL(url);
-      onToast("📥 Wyeksportowano domyślne artykuły");
+      onToast(t("shoppingDefaultExported"));
     } catch (err) {
       onToast(err.response?.data?.detail || "Błąd eksportu");
     }
@@ -434,7 +435,7 @@ export default function ShoppingPanel({
         setSelectedHistory(null);
         setHistoryDetail(null);
       }
-      onToast("🗑️ Usunięto z historii");
+      onToast(t("shoppingHistoryDeleted"));
     } catch (err) {
       onToast(err.response?.data?.detail || "Błąd usuwania");
     }
@@ -447,9 +448,9 @@ export default function ShoppingPanel({
       setItems((prev) => [...res.data.items, ...prev]);
       if (res.data.deleted_history) {
         setHistory((prev) => prev.filter((h) => h.id !== historyId));
-        onToast("📋 Wczytano listę z historii (edycja możliwa)");
+        onToast(t("shoppingHistoryLoaded"));
       } else {
-        onToast("📋 Wczytano listę jako szablon");
+        onToast(t("shoppingHistoryTemplate"));
       }
       setShowHistory(false);
     } catch (err) {
@@ -494,7 +495,7 @@ export default function ShoppingPanel({
         }
         const res = await axios.get(`${api}/shopping`, { headers });
         setItems(res.data);
-        onToast("✅ Zaznaczono wszystkie produkty");
+        onToast(t("shoppingAllSelected"));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd zaznaczania");
       }
@@ -623,11 +624,11 @@ export default function ShoppingPanel({
         >
           {t("shoppingFromRecipe")}
         </button>
-        <button type="button" className="icon-btn history-btn" onClick={selectAll} title={t("selectAll")}>✅ {t("selectAll")}</button>
-        <button type="button" className="icon-btn history-btn" onClick={loadHistory} title={t("historyList")}>📜 {t("historyList")}</button>
-        <button type="button" className="icon-btn save-history-btn" onClick={completeShoppingList} title={t("completeList")}>💾 {t("completeList")}</button>
-        <button type="button" className="icon-btn" onClick={exportDefaultArticles} title={t("exportDefault")}>📥</button>
-        <button type="button" className="icon-btn" onClick={() => setShowDefaultImport(!showDefaultImport)} title={t("shoppingImportDefault")}>📤</button>
+        <button type="button" className="icon-btn history-btn" onClick={selectAll} title={t("selectAll")}><CheckIcon size={14} /> {t("selectAll")}</button>
+        <button type="button" className="icon-btn history-btn" onClick={loadHistory} title={t("historyList")}>{t("historyList")}</button>
+        <button type="button" className="icon-btn save-history-btn" onClick={completeShoppingList} title={t("completeList")}>{t("completeList")}</button>
+        <button type="button" className="icon-btn" onClick={exportDefaultArticles} title={t("exportDefault")}><DownloadIcon size={14} /></button>
+        <button type="button" className="icon-btn" onClick={() => setShowDefaultImport(!showDefaultImport)} title={t("shoppingImportDefault")}><UploadIcon size={14} /></button>
       </div>
 
       {/* Wybór przepisu do dodania składników */}
@@ -635,7 +636,7 @@ export default function ShoppingPanel({
         <div className="add-task recipe-picker-panel">
           <div className="history-header">
             <h3>{t("shoppingPickRecipeTitle")}</h3>
-            <button type="button" className="icon-btn" onClick={() => { setShowRecipePicker(false); setPickedRecipeId(null); }} aria-label={t("close")}>✕</button>
+            <button type="button" className="icon-btn" onClick={() => { setShowRecipePicker(false); setPickedRecipeId(null); }} aria-label={t("close")}><CloseIcon size={14} /></button>
           </div>
 
           {recipes.length === 0 ? (
@@ -756,7 +757,7 @@ export default function ShoppingPanel({
           return (
             <div key={item.id} className={`task-card shopping-card ${item.bought ? "done" : "easy"}`}>
               <button type="button" className={`task-check ${item.bought ? "checked" : ""}`} onClick={() => toggleBought(item)}>
-                {item.bought ? "✓" : ""}
+                {item.bought ? <CheckIcon size={13} /> : ""}
               </button>
               {editing ? (
                 <div className="edit-mode">
@@ -778,8 +779,8 @@ export default function ShoppingPanel({
                       <option key={c.value} value={c.value}>{c.emoji} {getShoppingCategoryLabel(c.value, language)}</option>
                     ))}
                   </select>
-                  <button type="button" className="save-mini" onClick={() => saveEdit(item)}>✓</button>
-                  <button type="button" className="cancel-mini" onClick={cancelEdit}>✗</button>
+                  <button type="button" className="save-mini" onClick={() => saveEdit(item)}><CheckIcon size={13} /></button>
+                  <button type="button" className="cancel-mini" onClick={cancelEdit}><CloseIcon size={13} /></button>
                 </div>
               ) : (
                 <>
@@ -792,8 +793,8 @@ export default function ShoppingPanel({
                     </div>
                   </div>
                   <div className="task-actions">
-                    <button type="button" className="icon-btn" onClick={() => startEditItem(item)} title={t("edit")}>✏️</button>
-                    <button type="button" className="icon-btn delete" onClick={() => deleteItem(item)} title={t("delete")}>🗑️</button>
+                    <button type="button" className="icon-btn" onClick={() => startEditItem(item)} title={t("edit")}><EditIcon size={14} /></button>
+                    <button type="button" className="icon-btn delete" onClick={() => deleteItem(item)} title={t("delete")}><TrashIcon size={14} /></button>
                   </div>
                 </>
               )}
@@ -804,15 +805,15 @@ export default function ShoppingPanel({
 
       {/* Przycisk usuwania kupionych */}
       {boughtCount > 0 && (
-        <button type="button" className="danger-btn" onClick={clearBought}>🗑️ {t("delete")} ({boughtCount})</button>
+        <button type="button" className="danger-btn" onClick={clearBought}><TrashIcon size={14} /> {t("delete")} ({boughtCount})</button>
       )}
 
       {/* Panel historii zakupów */}
       {showHistory && (
         <div className="history-panel">
           <div className="history-header">
-            <h3>📜 {t("historyList")}</h3>
-            <button type="button" className="icon-btn" onClick={() => setShowHistory(false)} aria-label={t("close")}>✕</button>
+            <h3>{t("historyList")}</h3>
+            <button type="button" className="icon-btn" onClick={() => setShowHistory(false)} aria-label={t("close")}><CloseIcon size={14} /></button>
           </div>
           {history.length === 0 ? (
             <p className="empty">{t("noHistoryYet")}</p>
@@ -837,8 +838,8 @@ export default function ShoppingPanel({
                       )}
                     </div>
                     <div className="history-actions" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" className="icon-btn" onClick={() => loadFromHistory(h.id)} title={t("copy")}>📋</button>
-                      <button type="button" className="icon-btn" onClick={() => exportHistory(h.id)} title="Export">📥</button>
+                      <button type="button" className="icon-btn" onClick={() => loadFromHistory(h.id)} title={t("copy")}><CopyIcon size={14} /></button>
+                      <button type="button" className="icon-btn" onClick={() => exportHistory(h.id)} title="Export"><DownloadIcon size={14} /></button>
                       <button
                         type="button"
                         className="icon-btn delete"
@@ -846,7 +847,7 @@ export default function ShoppingPanel({
                         title={canEdit ? t("delete") : t("shoppingCannotDelete24h")}
                         disabled={!canEdit}
                       >
-                        🗑️
+                        <TrashIcon size={14} />
                       </button>
                     </div>
                   </div>
@@ -883,12 +884,12 @@ export default function ShoppingPanel({
         <div className="history-detail-panel">
           <div className="history-header">
             <h3>{t("shoppingHistoryDetailTitle")} {formatLocalDateTime(historyDetail.completed_at, language)}</h3>
-            <button type="button" className="icon-btn" onClick={() => { setSelectedHistory(null); setHistoryDetail(null); }} aria-label={t("close")}>✕</button>
+            <button type="button" className="icon-btn" onClick={() => { setSelectedHistory(null); setHistoryDetail(null); }} aria-label={t("close")}><CloseIcon size={14} /></button>
           </div>
           <div className="history-items">
             <div className="history-summary">
-              <span>📦 {historyDetail.total_items} {t("shoppingProducts")}</span>
-              <span className="history-summary-total">💰 {formatMoney(historyDetail.total_spent)}</span>
+              <span>{historyDetail.total_items} {t("shoppingProducts")}</span>
+              <span className="history-summary-total">{formatMoney(historyDetail.total_spent)}</span>
               {!historyDetail.can_edit && (
                 <span className="badge locked-badge">{t("shoppingViewOnly24h")}</span>
               )}

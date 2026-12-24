@@ -1,4 +1,4 @@
-// Panel zarobków - śledzenie czasu pracy, stawki, podatki
+// Panel zarobkow - sledzenie czasu pracy, stawki, podatki
 import { useMemo, useState, useEffect, useRef } from "react";
 import axios from "axios";
 import SharedCalendar, { getWeekdaysLong } from "./SharedCalendar";
@@ -9,6 +9,7 @@ import { applyUserFromResponse } from "./helpers";
 import { toVirtualRecurringTasks } from "./recurringHelpers";
 import { useLanguage } from "./i18n.jsx";
 import { getLocale, translateHolidayName } from "./i18nHelpers";
+import { EditIcon, TrashIcon, CopyIcon, CheckIcon, CloseIcon } from "./Icons";
 
 // Kategorie eventów
 const EVENT_CATEGORIES = [
@@ -159,7 +160,7 @@ export default function EarningsPanel({
             setEntries((prev) => prev.map((e) => (e.id === entry.id ? res.data.entry : e)));
             applyUserFromResponse(res.data, onUserUpdate);
             await refreshSummary();
-            onToast("✅ Praca automatycznie zakończona");
+            onToast(t("earningsAutoCompleted"));
           } catch {
             autoCompletedIds.current.delete(entry.id);
           }
@@ -287,7 +288,7 @@ export default function EarningsPanel({
         const newEntry = res.data.entries?.[0] || res.data.entry || res.data;
         setEntries(prev => prev.map(e => e.id === tempId ? newEntry : e));
         await refreshSummary();
-        onToast("✅ Dodano wpis pracy");
+        onToast(t("earningsAdded"));
       } catch (err) {
         setEntries(prev => prev.filter(e => e.id !== tempId));
         onToast(`❌ ${err.response?.data?.detail || "Błąd dodawania"}`);
@@ -326,7 +327,7 @@ export default function EarningsPanel({
         await Promise.all(deletePromises);
         setEntries((prev) => prev.filter((e) => e.completed));
         await refreshSummary();
-        onToast(`🗑️ Usunięto ${unfinished.length} nieukończonych wpisów`);
+        onToast(t("earningsDeletedAll", { count: unfinished.length }));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd usuwania");
       }
@@ -358,7 +359,7 @@ export default function EarningsPanel({
         const res = await axios.get(`${api}/work`, { headers });
         setEntries(res.data);
         setCopyModal(null);
-        onToast("📋 Skopiowano pracę");
+        onToast(t("earningsCopied"));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd kopiowania");
       }
@@ -436,7 +437,7 @@ export default function EarningsPanel({
         setEntries((prev) => prev.map((e) => (e.id === entry.id ? res.data.entry : e)));
         await refreshSummary();
         setEditingId(null);
-        onToast("✅ Zapisano zmiany");
+        onToast(t("earningsSaved"));
       } catch (err) {
         onToast(err.response?.data?.detail || "Błąd zapisu");
       }
@@ -471,7 +472,7 @@ export default function EarningsPanel({
         selectedDate={selectedDate}
         onDateSelect={onDateSelect}
         matchItemToDate={(item, dateStr) => item.work_date === dateStr}
-        getItemLabel={(item) => `${item.start_time}–${item.end_time} · ${formatMoney(item.net)}`}
+        getItemLabel={(item) => `${item.start_time}-${item.end_time} · ${formatMoney(item.net)}`}
         isItemCompleted={(item) => item.completed}
         renderItemMeta={(item) => (
           <div className="task-meta">
@@ -506,7 +507,7 @@ export default function EarningsPanel({
       <div className="day-tasks-panel">
         <div className="tasks-header">
           <h3>
-            {t("earningsTitle")} — {new Date(`${selectedStr}T12:00:00`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}
+            {t("earningsTitle")} - {new Date(`${selectedStr}T12:00:00`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}
             {(() => {
               const freeDay = freeDays.find(fd => fd.date === selectedStr);
               const holidayName = translateHolidayName(freeDay?.notes, language);
@@ -525,7 +526,7 @@ export default function EarningsPanel({
         {/* Modal kopiowania */}
         {copyModal && (
           <div className="add-task">
-            <h3>📋 {t("copy")}</h3>
+            <h3><CopyIcon size={14} /> {t("copy")}</h3>
             <DatePicker value={copyModal.targetDate} onChange={(date) => setCopyModal({ ...copyModal, targetDate: date })} label={t("targetDate")} />
             <div className="row">
               <button type="button" className="add-task-btn" onClick={() => copyWork(copyModal.entryId, copyModal.targetDate)}>{t("copy")}</button>
@@ -587,14 +588,14 @@ export default function EarningsPanel({
                       <DatePicker value={editEndDate} onChange={setEditEndDate} label="Data zakończenia (opcjonalnie)" />
                     </>
                   ) : null}
-                  <button type="button" className="save-mini" onClick={() => saveEdit(entry)}>✓</button>
-                  <button type="button" className="cancel-mini" onClick={() => setEditingId(null)}>✗</button>
+                  <button type="button" className="save-mini" onClick={() => saveEdit(entry)}><CheckIcon size={13} /></button>
+                  <button type="button" className="cancel-mini" onClick={() => setEditingId(null)}><CloseIcon size={13} /></button>
                 </div>
               ) : (
                 // Widok normalny
                 <>
                   <div className="task-info">
-                    <h4 className={entry.completed ? "done" : ""}>{entry.start_time} – {entry.end_time}</h4>
+                    <h4 className={entry.completed ? "done" : ""}>{entry.start_time} - {entry.end_time}</h4>
                     {entry.notes && <p className={entry.completed ? "done-desc" : ""}>{entry.notes}</p>}
                     <div className="task-meta">
                       <span className="badge category">{entry.hours}h × {formatRate(entry.hourly_rate)}</span>
@@ -607,10 +608,10 @@ export default function EarningsPanel({
                   </div>
                   <div className="task-actions">
                     {!entry.completed && (
-                      <button type="button" className="icon-btn" onClick={() => startEdit(entry)} title={t("edit")}>✏️</button>
+                      <button type="button" className="icon-btn" onClick={() => startEdit(entry)} title={t("edit")}><EditIcon size={14} /></button>
                     )}
-                    <button type="button" className="icon-btn" onClick={() => setCopyModal({ entryId: entry.id, targetDate: getWarsawDateStr() })} title={t("copy")}>📋</button>
-                    <button type="button" className="icon-btn delete" onClick={() => deleteEntry(entry)}>🗑️</button>
+                    <button type="button" className="icon-btn" onClick={() => setCopyModal({ entryId: entry.id, targetDate: getWarsawDateStr() })} title={t("copy")}><CopyIcon size={14} /></button>
+                    <button type="button" className="icon-btn delete" onClick={() => deleteEntry(entry)}><TrashIcon size={14} /></button>
                   </div>
                 </>
               )}
@@ -628,7 +629,7 @@ export default function EarningsPanel({
               setHourlyRate(defaultHourlyRate);
             }
           }}>{t("earningsAddTitle")}</button>
-          <button type="button" className="danger-btn danger-btn--inline" onClick={deleteUnfinishedEntries}>🗑️ {t("deleteUnfinished")}</button>
+          <button type="button" className="danger-btn danger-btn--inline" onClick={deleteUnfinishedEntries}><TrashIcon size={14} /> {t("deleteUnfinished")}</button>
         </div>
       ) : (
         <div className="add-task">
@@ -662,7 +663,7 @@ export default function EarningsPanel({
               disabled={isSavingDefault}
               title={t("earningsSaveDefault")}
             >
-              {isSavingDefault ? "⏳" : `⭐ ${t("earningsSaveDefault")}`}
+              {isSavingDefault ? <span className="spinner-xs" /> : t("earningsSaveDefault")}
             </button>
           </div>
 
