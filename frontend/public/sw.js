@@ -1,10 +1,21 @@
-// Wersja lokalna offline: Service Worker nie jest potrzebny.
-// Ten plik automatycznie usuwa ewentualną starą rejestrację SW z wcześniejszych wersji.
-self.addEventListener('install', () => self.skipWaiting());
+// QuestDo Local - Service Worker
+// Nie cachuje zasobów (serwer działa lokalnie), ale musi istnieć
+// żeby Android mógł zainstalować aplikację jako PWA.
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+});
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
-      .then(() => self.registration.unregister())
+    // Usuń stare cache z poprzednich wersji, jeśli jakieś zostały
+    caches.keys().then((keys) =>
+      Promise.all(keys.map((key) => caches.delete(key)))
+    ).then(() => self.clients.claim())
   );
+});
+
+// Wszystkie requesty przepuszczamy wprost do sieci (serwer lokalny)
+self.addEventListener('fetch', (event) => {
+  event.respondWith(fetch(event.request));
 });
