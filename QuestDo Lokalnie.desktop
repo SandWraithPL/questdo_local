@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=QuestDo Lokalnie
+Comment=Lokalna wersja QuestDo offline (SQLite)
+Exec=/home/deck/Desktop/Dysk/GitHub/questdo_local/start_questdo.sh
+Path=/home/deck/Desktop/Dysk/GitHub/questdo_local
+Icon=/home/deck/Desktop/Dysk/GitHub/questdo_local/frontend/public/favicon.svg
+Terminal=true
+Type=Application
+Categories=Utility;Office;
