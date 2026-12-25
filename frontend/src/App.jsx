@@ -1,3 +1,4 @@
+import { downloadBackup, restoreBackup } from "./local/backup";
 // Importy React - hooki do zarządzania stanem, efektami, memoizacją i referencjami
 import { useState, useEffect, useMemo, useRef } from "react";
 // Axios do wykonywania zapytań HTTP do backendu
@@ -1159,6 +1160,7 @@ function Profile({
 
           {/* Narzędzia lokalne */}
           <button type="button" onClick={onDownloadBackup} className="admin-btn">{t("downloadBackupBtn")}</button>
+          <button type="button" onClick={restoreBackup} className="admin-btn">Przywróć kopię</button>
           <button type="button" onClick={() => { setNewUsername(user.username || "Gracz"); setRenameMode(!renameMode); }} className="change-password-btn">
             {t("renameProfileBtn")}
           </button>
@@ -1769,32 +1771,10 @@ export default function App() {
     });
   };
 
-  const downloadDatabaseBackup = async () => {
-    try {
-      const response = await fetch(`${API}/local/backup`);
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.detail || `Nie udało się pobrać kopii bazy (${response.status})`);
-      }
-
-      const blob = await response.blob();
-      const disposition = response.headers.get("content-disposition") || "";
-      const match = disposition.match(/filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);
-      const fileName = decodeURIComponent(match?.[1] || match?.[2] || "questdo-local.db");
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-      showToast("💾 Kopia bazy SQLite pobrana");
-    } catch (err) {
-      showToast(err.message || "Nie udało się pobrać kopii bazy");
-    }
-  };
+  const downloadDatabaseBackup = () =>
+    downloadBackup()
+      .then(() => showToast("💾 Kopia danych przygotowana"))
+      .catch((err) => showToast(err.message || "Nie udało się utworzyć kopii"));
 
   // Aktualizuje dane użytkownika z modułów (zakupy, praca)
   const updateUserFromModule = (patch) => {

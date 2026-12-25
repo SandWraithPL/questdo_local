@@ -1,3 +1,4 @@
+import { restoreBackup } from "./local/backup";
 // Panel ustawien - profil lokalny, kopia bazy i domyslne artykuly zakupow
 import { useState, useEffect } from "react";
 import axios from "axios";
@@ -191,6 +192,11 @@ export default function CategoriesPanel({
                 {onDownloadBackup && (
                   <button type="button" className="export-btn" onClick={onDownloadBackup}>
                     {t("backupShort")}
+                  </button>
+                )}
+                {onDownloadBackup && (
+                  <button type="button" className="export-btn" onClick={restoreBackup}>
+                    Przywróć kopię
                   </button>
                 )}
                 {onResetProgress && (

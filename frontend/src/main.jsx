@@ -1,3 +1,4 @@
+import './local/native'
 import { StrictMode } from 'react'
 
 if ('serviceWorker' in navigator) {
@@ -10,6 +11,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LanguageProvider } from './i18n.jsx'
 import './index.css'
 import App from './App.jsx'
+import axios from 'axios'
+import { localAdapter } from './local/api'
+
+axios.defaults.adapter = localAdapter
 
 const queryClient = new QueryClient({
   defaultOptions: {
