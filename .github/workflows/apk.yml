@@ -1,0 +1,27 @@
+name: APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap add android && npx cap sync android
+      - name: Ikona aplikacji
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for f in android/app/src/main/res/mipmap-*/ic_launcher*.png; do cp public/icon-512.png "$f"; done
+      - run: mkdir -p ~/.android && echo "$KEY" | base64 -d > ~/.android/debug.keystore
+        env:
+          KEY: ${{ secrets.DEBUG_KEYSTORE }}
+      - run: cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: questdo-apk
+          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
